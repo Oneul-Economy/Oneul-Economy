@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../auth/auth.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_fonts.dart';
 import 'onboarding_portfolio_screens.dart';
@@ -352,7 +353,10 @@ void _showNotReady(BuildContext context, String what) {
 
 /// 온보딩 02: 이메일 로그인
 class EmailLoginScreen extends StatefulWidget {
-  const EmailLoginScreen({super.key});
+  const EmailLoginScreen({super.key, this.signIn = signInWithEmail});
+
+  /// 테스트에서는 Firebase 대신 가짜 함수를 넣는다
+  final EmailAuth signIn;
 
   @override
   State<EmailLoginScreen> createState() => _EmailLoginScreenState();
@@ -365,9 +369,11 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
 
   /// 처음 로그인을 누르기 전에는 빈칸 오류를 보여주지 않음 (들어오자마자 빨간 글자가 뜨지 않게)
   bool _submitted = false;
+  bool _busy = false; // Firebase 응답 기다리는 중 (두 번 누르기 방지)
+  String? _authError; // Firebase가 거절한 이유
 
   bool get _filled =>
-      _emailController.text.trim().isNotEmpty && _passwordController.text.isNotEmpty;
+      !_busy && _emailController.text.trim().isNotEmpty && _passwordController.text.isNotEmpty;
 
   String? get _emailError {
     if (!_submitted) return null;
@@ -379,11 +385,21 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
   String? get _passwordError =>
       _submitted && _passwordController.text.isEmpty ? '비밀번호를 입력해 주세요' : null;
 
-  void _submit() {
-    setState(() => _submitted = true);
+  Future<void> _submit() async {
+    setState(() {
+      _submitted = true;
+      _authError = null;
+    });
     if (_emailError != null || _passwordError != null) return;
-    // TODO(#46): Firebase Auth 이메일 로그인 연결. 실패하면 오류 문구를 비밀번호 칸 아래에 표시
-    Navigator.pop(context, true); // 부른 화면이 로그인 상태로 바꿈
+    setState(() => _busy = true);
+    try {
+      await widget.signIn(_emailController.text.trim(), _passwordController.text);
+      if (mounted) Navigator.pop(context, true); // 로그인 상태는 auth.loggedIn이 알려 줌
+    } on AuthFailure catch (e) {
+      if (mounted) setState(() => _authError = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -464,6 +480,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                   ),
                 ),
                 if (_passwordError case final error?) _HintLine(error, ok: false),
+                if (_authError case final error?) _HintLine(error, ok: false),
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
@@ -533,7 +550,10 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
 
 /// 온보딩 03: 회원가입
 class SignUpScreen extends StatefulWidget {
-  const SignUpScreen({super.key});
+  const SignUpScreen({super.key, this.signUp = signUpWithEmail});
+
+  /// 테스트에서는 Firebase 대신 가짜 함수를 넣는다
+  final EmailAuth signUp;
 
   @override
   State<SignUpScreen> createState() => _SignUpScreenState();
@@ -548,6 +568,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
   bool _agreeTerms = false;
   bool _agreePrivacy = false;
   bool _agreeMarketing = false;
+  bool _busy = false; // Firebase 응답 기다리는 중 (두 번 눌러 가입 두 번 요청 방지)
+  String? _authError; // Firebase가 거절한 이유 (이미 가입된 이메일 등)
 
   bool get _allAgreed => _agreeTerms && _agreePrivacy && _agreeMarketing;
 
@@ -558,7 +580,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   bool get _matchOk => _pwConfirmController.text.isNotEmpty && _pwConfirmController.text == _pw;
 
   bool get _canSubmit =>
-      _emailOk && _lengthOk && _mixOk && _matchOk && _agreeTerms && _agreePrivacy;
+      !_busy && _emailOk && _lengthOk && _mixOk && _matchOk && _agreeTerms && _agreePrivacy;
 
   void _toggleAll() {
     final next = !_allAgreed;
@@ -569,12 +591,23 @@ class _SignUpScreenState extends State<SignUpScreen> {
     });
   }
 
-  void _submit() {
-    // TODO(#46): Firebase Auth 이메일 가입 연결. 이미 가입된 이메일 등 실패 문구를 이메일 칸 아래에 표시
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const OnboardingBasicInfoScreen()),
-    );
+  Future<void> _submit() async {
+    setState(() {
+      _busy = true;
+      _authError = null;
+    });
+    try {
+      await widget.signUp(_emailController.text.trim(), _pw); // 가입하면 Firebase가 바로 로그인 상태로 만듦
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const OnboardingBasicInfoScreen()),
+      );
+    } on AuthFailure catch (e) {
+      if (mounted) setState(() => _authError = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -751,6 +784,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     padding: EdgeInsets.only(top: 8),
                     child: Center(child: _HintLine('필수 약관에 동의해 주세요')),
                   ),
+                // 버튼 바로 아래: 화면 위쪽 이메일 칸에 두면 스크롤 때문에 안 보임
+                if (_authError case final error?)
+                  Center(child: _HintLine(error, ok: false)),
               ],
             ),
           ),

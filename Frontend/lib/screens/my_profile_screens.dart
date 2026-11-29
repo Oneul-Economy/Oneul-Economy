@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../auth/auth.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_fonts.dart';
 import 'onboarding_auth_screens.dart';
@@ -13,15 +14,24 @@ class MyTabScreen extends StatefulWidget {
 }
 
 class _MyTabScreenState extends State<MyTabScreen> {
-  bool _isLoggedIn = true;
+  // 로그인·로그아웃은 Firebase가 알려 주고(auth.loggedIn), 이 화면은 다시 그리기만 한다
+  void _onAuthChanged() => setState(() {});
+
+  @override
+  void initState() {
+    super.initState();
+    loggedIn.addListener(_onAuthChanged);
+  }
+
+  @override
+  void dispose() {
+    loggedIn.removeListener(_onAuthChanged);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (!_isLoggedIn) {
-      return MyGuestScreen(
-        onLoginDemo: () => setState(() => _isLoggedIn = true),
-      );
-    }
+    if (!loggedIn.value) return const MyGuestScreen();
 
     return Scaffold(
       backgroundColor: AppColors.paper,
@@ -144,10 +154,7 @@ class _MyTabScreenState extends State<MyTabScreen> {
             // 설정 메뉴
             _MenuRow('알림 설정', onTap: () {}),
             _MenuRow('고객센터', onTap: () {}),
-            _MenuRow(
-              '로그아웃',
-              onTap: () => setState(() => _isLoggedIn = false),
-            ),
+            _MenuRow('로그아웃', onTap: signOut),
           ],
         ),
       ),
@@ -288,8 +295,7 @@ class _MenuRow extends StatelessWidget {
 
 /// MY · 비로그인 화면
 class MyGuestScreen extends StatelessWidget {
-  const MyGuestScreen({super.key, this.onLoginDemo});
-  final VoidCallback? onLoginDemo;
+  const MyGuestScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -335,14 +341,11 @@ class MyGuestScreen extends StatelessWidget {
               ),
               const SizedBox(height: 24),
               ElevatedButton(
-                onPressed: () async {
-                  // 로그인 화면에서 입력이 맞으면 true가 돌아옴 (Firebase 연결 전이라 실제 확인은 아직 없음)
-                  final loggedIn = await Navigator.push<bool>(
-                    context,
-                    MaterialPageRoute(builder: (_) => const EmailLoginScreen()),
-                  );
-                  if (loggedIn == true) onLoginDemo?.call();
-                },
+                // 로그인하면 auth.loggedIn이 바뀌어 MY 화면이 회원 화면으로 다시 그려짐
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const EmailLoginScreen()),
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.ink,
                   foregroundColor: Colors.white,

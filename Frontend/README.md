@@ -47,6 +47,25 @@ Frontend/
     └── widgets/news_card.dart       홈 뉴스 카드
 ```
 
+## 로그인 (Firebase, #59)
+
+로그인·회원가입은 Firebase Auth(이메일/비밀번호)로 합니다. 로그인 코드는 `lib/auth/auth.dart` 한 곳에 있습니다.
+
+**처음 한 번만** (Firebase 프로젝트 편집자 권한이 있어야 함, 권한은 형유진에게 요청):
+
+```bash
+npm install -g firebase-tools        # Firebase CLI
+firebase login
+dart pub global activate flutterfire_cli
+cd Frontend
+flutterfire configure                # 프로젝트 선택, 플랫폼은 web·android·ios
+```
+
+- `lib/firebase_options.dart`(지금은 자리표시)가 진짜 설정으로 덮어써지고, `android/app/google-services.json`, `ios/Runner/GoogleService-Info.plist`가 생깁니다. **세 파일 모두 커밋합니다.** 안의 API 키는 비밀번호가 아니라 앱 식별용이고, 보안은 Firestore 보안 규칙이 맡습니다.
+- 서버용 서비스 계정 키(`firebase-service-account.json`)는 앱에 필요 없고 **절대 커밋하지 않습니다.**
+- 설정 전에도 앱은 켜집니다. 로그아웃 상태로 기사·퀴즈를 볼 수 있고, 로그인을 누르면 "로그인 설정이 아직 안 됐어요"가 나옵니다.
+- 테스트(`flutter test`)는 Firebase 없이 돌아갑니다. 로그인·가입 화면은 `signIn:` / `signUp:`으로 가짜 함수를 받습니다.
+
 ## 디자인
 
 [Figma — 오늘의 경제 홈 화면](https://www.figma.com/design/rOHMIiwk4vIGPQspseCEp1/?node-id=15-2)

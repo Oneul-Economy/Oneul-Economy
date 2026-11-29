@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
+import '../auth/auth.dart';
 import '../models/holding.dart';
 import 'api_config.dart';
 
@@ -48,7 +49,9 @@ Future<List<Holding>> scanPortfolio(
             filename: fileName,
             contentType: MediaType(parts[0], parts[1]),
           ),
-        );
+        )
+        // 로그인했으면 ID 토큰을 실어 보냄 (서버가 로그인 확인을 붙이면 필요, #59)
+        ..headers.addAll(await authHeaders());
 
   final c = client ?? http.Client();
   final http.Response res;
