@@ -7,6 +7,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_fonts.dart';
 import '../widgets/toast.dart';
 import 'home_screen.dart' show canOpenQuiz, loadQuiz;
+import 'journal_screens.dart' show JournalWriteScreen;
 import 'ox_quiz_screen.dart';
 import 'quiz_screen.dart';
 
@@ -75,6 +76,15 @@ Future<void> showQuizPicker(BuildContext context, News news, {Quiz? quiz}) {
         );
       }
 
+      // 저장하면 일지 쓰기가 완료 화면으로 바뀌고(pushReplacement), 닫으면 기사로 돌아옴
+      void openJournal() {
+        Navigator.pop(sheetContext);
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => JournalWriteScreen(news: news)),
+        );
+      }
+
       return SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
@@ -117,10 +127,10 @@ Future<void> showQuizPicker(BuildContext context, News news, {Quiz? quiz}) {
               ),
               _QuizOption(
                 number: 3,
-                label: '생각 퀴즈 · 1분',
-                title: '내 종목에는 어떤 영향일까',
-                comingSoon: true,
-                onTap: () => showToast(sheetContext, '생각 퀴즈는 준비 중이에요'),
+                label: '생각 남기기 · 1분',
+                title: '이 기사가 내 종목에 어떤 영향일까',
+                action: '쓰기',
+                onTap: openJournal,
               ),
             ],
           ),
@@ -136,14 +146,14 @@ class _QuizOption extends StatelessWidget {
     required this.label,
     required this.title,
     required this.onTap,
-    this.comingSoon = false,
+    this.action = '풀기',
   });
 
   final int number;
   final String label;
   final String title;
   final VoidCallback onTap;
-  final bool comingSoon;
+  final String action;
 
   @override
   Widget build(BuildContext context) {
@@ -156,59 +166,56 @@ class _QuizOption extends StatelessWidget {
             bottom: BorderSide(color: AppColors.ink.withValues(alpha: 0.08)),
           ),
         ),
-        child: Opacity(
-          opacity: comingSoon ? 0.45 : 1,
-          child: Row(
-            children: [
-              SizedBox(
-                width: 34,
-                child: Text(
-                  number.toString().padLeft(2, '0'),
-                  style: TextStyle(
-                    fontFamily: AppFonts.serif,
-                    color: AppColors.gold,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: TextStyle(
-                        fontFamily: AppFonts.sans,
-                        color: AppColors.muted,
-                        fontSize: 11,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontFamily: AppFonts.sans,
-                        color: AppColors.ink,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Text(
-                comingSoon ? '준비 중' : '풀기 ›',
+        child: Row(
+          children: [
+            SizedBox(
+              width: 34,
+              child: Text(
+                number.toString().padLeft(2, '0'),
                 style: TextStyle(
-                  fontFamily: AppFonts.sans,
-                  color: AppColors.muted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                  fontFamily: AppFonts.serif,
+                  color: AppColors.gold,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: AppFonts.sans,
+                      color: AppColors.muted,
+                      fontSize: 11,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontFamily: AppFonts.sans,
+                      color: AppColors.ink,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              '$action ›',
+              style: TextStyle(
+                fontFamily: AppFonts.sans,
+                color: AppColors.muted,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
       ),
     );
