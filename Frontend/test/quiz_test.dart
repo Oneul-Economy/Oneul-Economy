@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:oneul_economy/models/news.dart';
 import 'package:oneul_economy/models/quiz.dart';
 import 'package:oneul_economy/screens/home_screen.dart';
+import 'package:oneul_economy/screens/journal_screens.dart';
 import 'package:oneul_economy/screens/ox_quiz_screen.dart';
 import 'package:oneul_economy/screens/quiz_result_screen.dart';
 import 'package:oneul_economy/screens/quiz_screen.dart';
@@ -90,7 +91,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('2. 퀴즈 고르기에서 용어 퀴즈는 열리고, 생각 퀴즈는 열리지 않는다', (tester) async {
+  testWidgets('2. 퀴즈 고르기에서 용어 퀴즈가 열린다', (tester) async {
     final news = _sampleNews();
     final quiz = _sampleQuiz();
 
@@ -102,16 +103,46 @@ void main() {
     await tester.pumpAndSettle();
     await openQuizPicker(tester);
 
-    // 생각 퀴즈 → 이동하지 않음
-    await tester.tap(find.text('생각 퀴즈 · 1분'));
-    await tester.pump();
-    expect(find.byType(QuizScreen), findsNothing);
-    await tester.pump(const Duration(seconds: 3)); // 안내 문구가 사라질 때까지
-
     // 용어 퀴즈 → 퀴즈 화면으로 이동
     await tester.tap(find.text('용어 퀴즈 · 30초'));
     await tester.pumpAndSettle();
     expect(find.byType(QuizScreen), findsOneWidget);
+  });
+
+  testWidgets('2-0. 생각 남기기 → 기사 제목이 인용된 일지 쓰기, 닫으면 기사로', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          initialNewsList: [_sampleNews()],
+          initialQuiz: _sampleQuiz(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openQuizPicker(tester);
+
+    await tester.tap(find.text('생각 남기기 · 1분'));
+    await tester.pumpAndSettle();
+    expect(find.byType(JournalWriteScreen), findsOneWidget);
+    expect(find.textContaining('브리핑 인용'), findsOneWidget);
+    expect(find.text('테스트 기사 제목'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('# 삼성전자'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(JournalWriteScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('# 삼성전자'), findsOneWidget); // 기사 종목을 연결 종목에 넣어 둠
+    expect(find.textContaining('준비 중'), findsNothing);
+
+    await tester.tap(find.byTooltip('닫기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(JournalWriteScreen), findsNothing);
+    expect(find.text('퀴즈 풀러 가기'), findsOneWidget); // 기사 본문으로 돌아옴
   });
 
   testWidgets('2-1. 퀴즈 고르기에서 OX 퀴즈도 열린다', (tester) async {

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../models/news.dart';
 import '../stores/portfolio_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_fonts.dart';
@@ -1490,7 +1491,11 @@ class JournalPromptCard extends StatelessWidget {
 
 /// 일지 작성 / 01 작성 중
 class JournalWriteScreen extends StatefulWidget {
-  const JournalWriteScreen({super.key});
+  /// [news]: 기사 퀴즈 시트의 '생각 남기기'에서 열 때. 기사 제목을 인용하고 그 종목을 골라 둔다.
+  /// 일지 탭·홈에서는 없이 연다.
+  const JournalWriteScreen({super.key, this.news});
+
+  final News? news;
 
   @override
   State<JournalWriteScreen> createState() => _JournalWriteScreenState();
@@ -1533,6 +1538,16 @@ class _JournalWriteScreenState extends State<JournalWriteScreen> {
     '3개월' => DateTime(_now.year, _now.month + 3, _now.day),
     _ => DateTime(_now.year, _now.month + 1, _now.day),
   };
+
+  @override
+  void initState() {
+    super.initState();
+    final stock = widget.news?.stockName;
+    if (stock != null) {
+      _extraStocks.add(stock); // 포트폴리오에 이미 있으면 _stocks에서 한 번만 보임
+      _selectedStock = stock;
+    }
+  }
 
   @override
   void dispose() {
@@ -1619,7 +1634,9 @@ class _JournalWriteScreenState extends State<JournalWriteScreen> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    '오늘 내 종목,\n어떻게 보였나요?',
+                    widget.news == null
+                        ? '오늘 내 종목,\n어떻게 보였나요?'
+                        : '이 기사가 내 종목에\n어떤 영향일까요?',
                     style: TextStyle(
                       fontFamily: AppFonts.serif,
                       color: AppColors.ink,
@@ -1628,6 +1645,10 @@ class _JournalWriteScreenState extends State<JournalWriteScreen> {
                       height: 1.38,
                     ),
                   ),
+                  if (widget.news case final news?) ...[
+                    const SizedBox(height: 14),
+                    _BriefingQuote(news),
+                  ],
                   const SizedBox(height: 20),
                   _notePage(),
                   const SizedBox(height: 26),
@@ -1862,6 +1883,45 @@ class _JournalWriteScreenState extends State<JournalWriteScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 일지 쓰기 위쪽의 '✦ 브리핑 인용': 어떤 기사를 읽고 쓰는지
+class _BriefingQuote extends StatelessWidget {
+  const _BriefingQuote(this.news);
+  final News news;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+      decoration: const BoxDecoration(
+        color: _JColors.snapshot,
+        border: Border(left: BorderSide(color: _JColors.sepia, width: 3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '✦ 브리핑 인용 · ${news.source.press}',
+            style: _sans(
+              size: 11,
+              color: _JColors.sepia,
+              weight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            news.title,
+            style: _sans(
+              size: 14,
+              color: AppColors.ink,
+              weight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }
