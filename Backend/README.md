@@ -3,20 +3,24 @@
 뉴스 크롤러, 서버 DB, 앱이 부르는 API가 들어 있는 폴더입니다.
 
 ```
+pipeline/output/raw-article.json (크롤러 결과)
+   │  python -m pipeline.load_raw      JSON → DB (raw_articles, 원문)
 AI/results/*-v2.json (첨삭 결과)
-   │  python -m pipeline.load_news     JSON → DB
+   │  python -m pipeline.load_news     JSON → DB (news, news_terms)
    ▼
-data/oneul.db (news, news_terms)
+data/oneul.db
    │  uvicorn api.main:app             DB → JSON
    ▼
 GET /news, GET /news/{id}  →  Flutter 앱
 ```
 
+앱에는 첨삭 결과(`news`)만 나갑니다. 원문(`raw_articles`)은 API로 보이지 않습니다.
+
 | 폴더 | 내용 |
 | --- | --- |
-| `pipeline/` | 뉴스 크롤러(`crawl_news.py`, 실행 방법은 [`pipeline/README.md`](pipeline/README.md)), 첨삭 결과 넣기(`load_news.py`) |
+| `pipeline/` | 뉴스 크롤러(`crawl_news.py`, 실행 방법은 [`pipeline/README.md`](pipeline/README.md)), 원문 넣기(`load_raw.py`), 첨삭 결과 넣기(`load_news.py`) |
 | `db/` | DB 연결(`database.py`), 테이블 정의(`models.py`), 테이블 만들기(`init_db.py`) |
-| `api/` | 응답 형식(`schemas.py`), API 주소와 처리 함수(`main.py`) |
+| `api/` | API 주소와 처리 함수(`main.py`), 응답 형식(`schemas.py`), 로그인 토큰 확인(`auth.py`), 캡처 인식(`portfolio.py`) |
 | `tests/` | API 테스트 (`pytest`) |
 | `data/` | SQLite DB 파일(`oneul.db`)이 생기는 곳. git에 올리지 않음 |
 
@@ -68,12 +72,15 @@ python -m db.init_db
 - **꼭 `Backend` 폴더에서 `-m`으로 실행하세요.** `python db/init_db.py`로 실행하거나 다른 폴더에서 실행하면 `No module named 'db'` 오류가 납니다.
 - 여러 번 실행해도 됩니다. 없는 테이블만 새로 만들고, 있는 테이블과 데이터는 그대로 둡니다.
 
-### 5. 첨삭 결과 넣기
+### 5. 샘플 데이터 넣기 (앱 화면 확인용)
+
+이미 저장소에 있는 첨삭 결과와 목업으로 DB를 빨리 채웁니다. 크롤링부터 직접 돌리려면 아래 [전체 실행 순서](#전체-실행-순서-크롤링--첨삭--적재--api)를 따르세요.
 
 ```bash
 python -m pipeline.load_news "../AI/results/*-v2.json" ../docs/mock/news.json
 ```
 
+- 원문을 넣지 않았기 때문에 기사마다 `원문 없음: {id}` 경고가 나옵니다. 이 경우에는 정상입니다.
 - 넣을 파일을 인자로 직접 지정합니다. `*`가 들어간 패턴은 따옴표로 감싸세요 (Windows PowerShell은 `*`를 펼쳐 주지 않음).
 - 정식 첨삭 결과는 **v2만** 넣습니다. v1과 v2는 id가 같아서, 같이 지정하면 그 기사는 건너뛰고 경고가 나옵니다.
 - 같은 파일을 다시 넣으면 새로 추가되지 않고 갱신됩니다 (upsert). 용어 목록도 새 파일 내용으로 바뀝니다.
@@ -95,6 +102,8 @@ uvicorn api.main:app --reload
 | `GET /news?limit=20&offset=0` | News 배열, 최신순. `limit`은 1~100 |
 | `GET /news/{id}` | News 하나. 없으면 `404` + `{"detail": "news not found"}` |
 | `GET /news/{id}/quiz` | 아직 자리만 있음. 항상 `404` (구현은 #31) |
+| `GET /me` | 로그인한 사용자 `{"uid", "email"}`. 아래 [로그인](#로그인-firebase) 참고 |
+| `POST /portfolio/scan` | 보유 종목 캡처 이미지(`image`) → `{"holdings": [...]}`. 아래 [캡처 인식](#캡처-인식-post-portfolioscan) 참고 |
 
 응답 형식은 `docs/data-format.md`의 `News`(#3)와 같습니다.
 
@@ -102,11 +111,12 @@ uvicorn api.main:app --reload
 
 | 앱 실행 환경 | 서버 주소 |
 | --- | --- |
-| Chrome (`flutter run -d chrome`), iOS 시뮬레이터 | `http://127.0.0.1:8000` |
+| Chrome (`flutter run -d chrome`), iOS 시뮬레이터 | `http://localhost:8000` (앱 기본값, `Frontend/lib/api/api_config.dart`) |
 | Android 에뮬레이터 | `http://10.0.2.2:8000` (에뮬레이터 안에서 `127.0.0.1`은 에뮬레이터 자신을 가리킴) |
 | 실제 휴대폰 | 같은 Wi-Fi에서 `http://<컴퓨터 IP>:8000`. 서버를 `uvicorn api.main:app --host 0.0.0.0`으로 켜야 함 |
 
-- Chrome에서 실행한 앱은 다른 포트에서 요청하기 때문에 CORS 설정이 필요합니다. `api/main.py`에서 `localhost`, `127.0.0.1`의 GET 요청만 허용해 두었습니다.
+- 기본값이 아닌 주소는 `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000`처럼 지정합니다.
+- Chrome에서 실행한 앱은 다른 포트에서 요청하기 때문에 CORS 설정이 필요합니다. `api/main.py`에서 `localhost`, `127.0.0.1`(포트 무관)의 GET·POST 요청과 `Authorization` 헤더를 허용해 두었습니다.
 
 ### 8. 테스트
 
@@ -116,121 +126,6 @@ pytest
 
 - 진짜 DB(`data/oneul.db`)는 건드리지 않습니다. 테스트마다 메모리 DB를 새로 만들어 씁니다.
 - `StarletteDeprecationWarning ... httpx2` 경고가 하나 나오는데, 결과와는 상관없습니다.
-
-# 뉴스 크롤러 (pipeline)
-
-종목 관련 최신 뉴스를 NAVER API HUB 뉴스 검색으로 가져온 뒤, 기사 본문을 추출해서 RawArticle 형식(#3) JSON으로 저장합니다.
-
-## 실행 방법
-
-1~3단계(가상환경, 설치)는 `Backend` 폴더에서, 4~5단계는 `Backend/pipeline` 폴더에서 실행합니다.
-가상환경(`Backend/.venv`)과 `requirements.txt`(`Backend/requirements.txt`)는 서버(`Backend/db`)와 함께 씁니다.
-
-### 1. 가상환경 만들기
-
-```bash
-cd Backend
-python -m venv .venv
-```
-
-Mac/Linux에서 `python`이 없으면 `python3`을 쓰세요.
-
-### 2. 가상환경 켜기
-
-```bash
-# Windows (PowerShell)
-.venv\Scripts\Activate.ps1
-
-# Mac/Linux
-source .venv/bin/activate
-```
-
-프롬프트 앞에 `(.venv)`가 붙으면 성공입니다.
-
-Windows에서 "스크립트를 실행할 수 없습니다" 오류가 나면 아래 명령을 한 번만 실행하세요.
-
-```powershell
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-```
-
-### 3. 라이브러리 설치
-
-```bash
-pip install -r requirements.txt
-cd pipeline
-```
-
-설치 후 4단계부터는 `Backend/pipeline` 폴더에서 진행합니다.
-
-### 4. .env 만들기
-
-`Backend/pipeline/.env` 파일을 만들고 키를 넣습니다. 필요한 키 이름은 저장소 루트의 `.env.example`에 있습니다.
-
-```
-NAVER_CLIENT_ID=발급받은값
-NAVER_CLIENT_SECRET=발급받은값
-```
-
-- 키는 네이버 클라우드 플랫폼 → Services → Application Service → NAVER API HUB에서 앱을 등록하고 발급받습니다. 앱 등록 시 뉴스 검색을 선택하세요.
-- 기존 네이버 개발자센터(developers.naver.com)에서는 검색 API 신규 신청이 종료되었습니다.
-- `.env`는 절대 커밋하지 마세요.
-
-### 5. 실행
-
-```bash
-python crawl_news.py
-```
-
-실행하면 수집한 기사가 화면에 출력되고, 결과가 `output/raw-article.json`에 저장됩니다.
-
-## 결과 형식
-
-> 형식이 바뀌면 AI 담당자와 먼저 합의 후 README와 #3을 같이 수정합니다.
-
-- **파일 하나 = 한 번 실행한 결과 = RawArticle의 배열**
-- `output/raw-article.json`에 기사 여러 개가 배열로 저장됩니다. 각 기사는 #3 RawArticle 형식입니다.
-- **모든 값은 문자열이고, `null`인 값은 없습니다.**
-
-| 필드 | 타입 | 설명 | 예시 |
-|---|---|---|---|
-| `id` | string | `{발행일 YYYYMMDD}-{종목코드}-{언론사번호}-{기사번호}` (네이버 기사 주소의 번호 사용, 슬래시 없음) | `20261105-005930-050-0000112859` |
-| `stock_code` | string | 종목 코드 (6자리) | `005930` |
-| `stock_name` | string | 종목 이름 | `삼성전자` |
-| `press` | string | 언론사 이름 | `한국경제` |
-| `title` | string | 원문 제목 | `삼성전자, ...` |
-| `content` | string | 원문 본문 전체 (HTML·광고 제거한 텍스트) | `...` |
-| `url` | string | 네이버 뉴스 기사 주소 | `https://n.news.naver.com/mnews/article/050/0000112859?sid=101` |
-| `published_at` | string | 기사 발행 시각, ISO 8601 (KST) | `2026-11-05T09:00:00+09:00` |
-| `crawled_at` | string | 수집 시각, ISO 8601 (KST) | `2026-11-05T09:05:00+09:00` |
-
-### 예시
-
-```json
-[
-  {
-    "id": "20261105-005930-050-0000112859",
-    "stock_code": "005930",
-    "stock_name": "삼성전자",
-    "press": "한국경제",
-    "title": "원문 제목",
-    "content": "원문 본문 전체",
-    "url": "https://n.news.naver.com/mnews/article/050/0000112859?sid=101",
-    "published_at": "2026-11-05T09:00:00+09:00",
-    "crawled_at": "2026-11-05T09:05:00+09:00"
-  },
-  {
-    "id": "20261105-005930-015-0005123456",
-    "...": "..."
-  }
-]
-```
-
-## 수집 기준
-
-- 종목명(`STOCK_NAME`)으로 최신순 검색 후, 제목에 종목명이 들어간 기사만 사용
-- 본문 구조가 같은 네이버 뉴스(`n.news.naver.com`) 기사만 사용
-- 최대 `MAX_ARTICLES`(기본 5)개 수집, 요청 사이 1초 대기
-- 종목을 바꾸려면 `crawl_news.py` 위쪽의 `STOCK_NAME`, `STOCK_CODE`를 수정
 
 ## 전체 실행 순서 (크롤링 → 첨삭 → 적재 → API)
 
@@ -270,7 +165,14 @@ python -m pipeline.load_raw pipeline/output/raw-article.json
 ### 3. 첨삭 (AI)
 
 ```bash
-cd ../AI                         # AI 가상환경 켜기
+deactivate
+cd ../AI
+
+# Mac/Linux
+source .venv/bin/activate
+# Windows (PowerShell)
+.venv\Scripts\Activate.ps1
+
 python rewrite.py ../Backend/pipeline/output/raw-article.json
 ```
 
@@ -299,12 +201,15 @@ python check.py ($ids | ForEach-Object { "results/$_-*-v2.json" })
 4단계와 같은 id 목록으로 넣습니다.
 
 ```bash
-cd ../Backend                    # Backend 가상환경 켜기
+deactivate
+cd ../Backend
 
 # Mac/Linux
+source .venv/bin/activate
 python -m pipeline.load_news $(for i in $IDS; do echo "../AI/results/$i-*-v2.json"; done)
 
 # Windows (PowerShell)
+.venv\Scripts\Activate.ps1
 python -m pipeline.load_news ($ids | ForEach-Object { "../AI/results/$_-*-v2.json" })
 ```
 
@@ -340,6 +245,16 @@ python -c "import sqlite3; c=sqlite3.connect('data/oneul.db'); print({t: c.execu
 | `AI/results/`의 새 결과 파일 | `git clean -n AI/results`로 목록 확인 후 `git clean -f AI/results` |
 | `Backend/data/oneul.db` | `.gitignore`로 이미 제외됨 |
 
+## 환경 변수 파일
+
+키는 세 군데에 나눠 넣습니다. 모두 `.gitignore`로 제외되어 있으니 **절대 커밋하지 마세요.** 키 이름은 저장소 루트의 `.env.example` 참고.
+
+| 파일 | 넣는 것 | 쓰는 곳 |
+| --- | --- | --- |
+| `Backend/.env` | `FIREBASE_CREDENTIALS` | 로그인 토큰 확인 (`GET /me`) |
+| `Backend/pipeline/.env` | `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET` | 크롤러 |
+| `AI/.env` | `LLM_PROVIDER`, `ANTHROPIC_API_KEY` 등 | 첨삭(`rewrite.py`), 서버의 캡처 인식 |
+
 ## DB 위치 바꾸기 (선택)
 
 기본 DB는 `Backend/data/oneul.db`입니다. 다른 DB를 쓰려면 환경 변수 `DATABASE_URL`을 지정합니다.
@@ -373,7 +288,9 @@ DATABASE_URL=sqlite:////절대/경로/test.db python -m db.init_db
 앱은 Firebase로 로그인하고, 서버는 앱이 보낸 ID 토큰만 확인합니다. 사용자 데이터(프로필, 저장, 일지)는 Firestore에 있고 서버 DB에는 저장하지 않습니다.
 
 ### 설정
-1. Firebase 서비스 계정 키(JSON)를 `Backend/firebase-service-account.json`으로 저장 (키는 형유진에게 개인적으로 받기, **절대 커밋 금지**)
+1. Firebase 서비스 계정 키(JSON)를 `Backend/firebase-service-account.json`으로 저장 (**절대 커밋 금지**)
+   - Firebase 프로젝트의 소유자·편집자는 콘솔 → 프로젝트 설정 → 서비스 계정 → **새 비공개 키 생성**으로 각자 만들면 됩니다. 키 파일을 채팅으로 주고받지 마세요.
+   - 프로젝트 권한이 필요하면 형유진에게 요청
 2. `Backend/.env`에 경로 추가
    ```
    FIREBASE_CREDENTIALS=firebase-service-account.json
@@ -389,3 +306,12 @@ DATABASE_URL=sqlite:////절대/경로/test.db python -m db.init_db
 | 잘못되거나 만료된 토큰 | `401 {"detail": "invalid token"}` |
 
 로그인이 필요한 API를 새로 만들 때는 `user: CurrentUser = Depends(get_current_user)`를 붙이면 됩니다 (`api/auth.py`).
+
+## 캡처 인식 (`POST /portfolio/scan`)
+
+증권 앱 보유 종목 캡처를 받아 `AI/portfolio_scan.py`로 읽고 `{"holdings": [...]}`를 돌려줍니다.
+
+- `LLM_PROVIDER`와 상관없이 **Claude**를 씁니다. `AI/.env`에 `ANTHROPIC_API_KEY`가 있어야 합니다 (서버가 `AI/portfolio_scan.py`를 불러올 때 `AI/.env`를 읽음).
+- 캡처 원본은 저장하지 않습니다 (디스크·DB·로그 X).
+- png·jpeg·webp·gif, 10MB까지. 형식 오류 `415`, 빈 파일 `400`, 용량 초과 `413`, 인식 실패 `422`, AI 오류 `502`.
+- 지금은 로그인 없이 호출됩니다. 앱에 Firebase 로그인이 연결되면 `Depends(get_current_user)`를 붙여 회원만 쓰게 할 예정입니다.
