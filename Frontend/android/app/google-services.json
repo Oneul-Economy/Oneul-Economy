@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "810703540147",
+    "project_id": "oneul-economy",
+    "storage_bucket": "oneul-economy.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:810703540147:android:eb6d849b90436bb64385c6",
+        "android_client_info": {
+          "package_name": "com.oneuleconomy.oneul_economy"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAjgGeTS_pzRJPxDnV04gbp90kxxoi_yMg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

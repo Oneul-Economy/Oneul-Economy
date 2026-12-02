@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:oneul_economy/auth/auth.dart';
 import 'package:oneul_economy/models/news.dart';
 import 'package:oneul_economy/screens/main_shell.dart';
 import 'package:oneul_economy/screens/saved_terms_screen.dart';
@@ -111,6 +112,8 @@ void main() {
   });
 
   testWidgets('하단 메뉴에서 MY를 누르면 기사집·용어집·퀴즈집이 보인다', (tester) async {
+    loggedIn.value = true; // 테스트에는 Firebase가 없어서 로그인 상태를 직접 켬
+    addTearDown(() => loggedIn.value = false);
     await tester.pumpWidget(const MaterialApp(home: MainShell()));
 
     await tester.tap(find.text('MY'));
