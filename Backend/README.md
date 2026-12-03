@@ -260,8 +260,11 @@ python -m pipeline.run_daily --skip-crawl    # 크롤링 없이 기존 raw-artic
 - 서버에서는 cron으로 매일 07:00 KST에 실행합니다. VM 시간대가 UTC라서 22시로 적습니다.
 
 ```
-0 22 * * * cd /home/prescrafttt/Oneul-Economy/Backend && .venv/bin/python -m pipeline.run_daily >> data/logs/cron.log 2>&1
+0 22 * * * cd /home/prescrafttt/Oneul-Economy/Backend && flock -n /tmp/run_daily.lock .venv/bin/python -m pipeline.run_daily >> data/logs/cron.log 2>&1
 ```
+
+- `flock`은 이미 실행 중이면 새 실행을 건너뛰게 합니다. 두 실행이 겹치면 `raw-article.json`을 서로 덮어써서 검사가 실패합니다.
+- 서버에서 손으로 실행할 때도 `flock -n /tmp/run_daily.lock`을 붙여서 실행합니다.
 
 SQLite가 서버 디스크에 있어서 GitHub Actions 예약 실행으로는 DB에 쓸 수 없습니다.
 

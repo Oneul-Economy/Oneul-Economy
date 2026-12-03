@@ -54,6 +54,7 @@ def venv_python(folder):
 def child_env(extra=None):
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"  # 자식 프로세스 출력을 utf-8로 받기 (Windows 한글 깨짐 방지)
+    env["PYTHONUNBUFFERED"] = "1"  
     if extra:
         env.update(extra)
     return env
