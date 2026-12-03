@@ -219,6 +219,9 @@ class _PortfolioBody extends StatelessWidget {
           Text(
             portfolioStore.isSample
                 ? 'mock 데이터로 보는 중 · 재첨부하면 내 종목으로 바뀌어요'
+                : portfolioStore.pricesAsOf != null
+                ? '${_dateLabel(portfolioStore.pricesAsOf!.toLocal())} 시세 기준 · 네이버 증권'
+                      '${portfolioStore.hasStalePrices ? ' · 일부는 캡처 기준' : ''}'
                 : '${_dateLabel(updatedAt!)} 등록 · 평가금액은 캡처 기준',
             style: TextStyle(
               fontFamily: AppFonts.sans,
@@ -496,7 +499,10 @@ class _HoldingRow extends StatelessWidget {
               if (h.stockCode != null) ...[
                 const SizedBox(height: 2),
                 Text(
-                  h.stockCode!,
+                  h.changeRate == null
+                      ? h.stockCode!
+                      : '${h.stockCode} · ${h.changeRate! > 0 ? '+' : ''}'
+                            '${h.changeRate!.toStringAsFixed(2)}%',
                   style: TextStyle(
                     fontFamily: AppFonts.sans,
                     color: AppColors.muted,

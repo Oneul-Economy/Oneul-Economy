@@ -9,6 +9,8 @@ class Holding {
     this.avgPrice,
     this.marketValue,
     this.currency = 'KRW',
+    this.price,
+    this.changeRate,
   });
 
   final String stockName;
@@ -18,10 +20,29 @@ class Holding {
   final double? marketValue;
   final String currency;
 
-  /// 평가금액. 캡처에 없으면 수량 × 평균단가로 어림잡고, 그것도 없으면 null.
-  double? get value =>
-      marketValue ??
-      (quantity != null && avgPrice != null ? quantity! * avgPrice! : null);
+  /// 서버 `GET /prices`로 받은 현재가와 전일 대비 %(#63). 캡처·저장 값이 아니라 JSON에 넣지 않는다.
+  final double? price;
+  final double? changeRate;
+
+  /// 평가금액. 현재가가 있으면 수량 × 현재가, 없으면 캡처 값,
+  /// 그것도 없으면 수량 × 평균단가로 어림잡고, 다 없으면 null.
+  double? get value => quantity != null && price != null
+      ? quantity! * price!
+      : marketValue ??
+            (quantity != null && avgPrice != null
+                ? quantity! * avgPrice!
+                : null);
+
+  Holding withPrice(double price, double changeRate) => Holding(
+    stockName: stockName,
+    stockCode: stockCode,
+    quantity: quantity,
+    avgPrice: avgPrice,
+    marketValue: marketValue,
+    currency: currency,
+    price: price,
+    changeRate: changeRate,
+  );
 
   factory Holding.fromJson(Map<String, dynamic> json) {
     double? num_(Object? v) => (v as num?)?.toDouble();
@@ -67,6 +88,8 @@ class Holding {
       // 수량·단가를 고치면 캡처의 평가금액은 더 이상 맞지 않을 수 있어 버림
       marketValue: changed ? null : base.marketValue,
       currency: base.currency,
+      price: base.price,
+      changeRate: base.changeRate,
     );
   }
 }
