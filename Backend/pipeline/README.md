@@ -110,5 +110,9 @@ python crawl_news.py
 
 - 종목명(`STOCK_NAME`)으로 최신순 검색 후, 제목에 종목명이 들어간 기사만 사용
 - 본문 구조가 같은 네이버 뉴스(`n.news.naver.com`) 기사만 사용
-- 최대 `MAX_ARTICLES`(기본 5)개 수집, 요청 사이 1초 대기
-- 종목을 바꾸려면 `crawl_news.py` 위쪽의 `STOCK_NAME`, `STOCK_CODE`를 수정
+- `crawl_news.py` 위쪽의 `STOCKS` 목록에 있는 종목을 모두 크롤링 (현재 삼성전자, SK하이닉스, 현대차, NAVER, 카카오)
+  - `code`: 종목 코드 (문자열, 앞의 0 유지), `name`: 화면에 보일 이름, `query`: 검색하고 기사 제목에서 찾을 단어 (예: NAVER는 `네이버`)
+- 종목당 최대 `MAX_ARTICLES`(기본 5)개 수집, 요청 사이 1초 대기
+- 한 기사가 여러 종목에 걸리면 종목마다 따로 저장 (id의 종목코드가 다름), 본문은 한 번만 요청
+- 종목을 바꾸려면 `STOCKS` 목록만 수정
+
