@@ -3,13 +3,17 @@
 증권 앱 보유 종목 캡처를 받아 AI/portfolio_scan.py의 scan()으로 읽고
 {"holdings": [...]}를 돌려준다.
 
+- 로그인한 사용자만 쓸 수 있음 (AI 비용이 들어서, 주소만 알면 누구나 부르지 못하게)
 - 캡처 원본은 저장하지 않음: 업로드를 메모리에서 바로 scan()에 넘기고 버린다 (디스크·DB·로그 X)
 - 오류 메시지에 수량·금액 같은 값은 넣지 않음
 """
 import sys
 from pathlib import Path
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.security import HTTPAuthorizationCredentials
+
+from api.auth import CurrentUser, bearer, get_current_user
 
 AI_DIR = Path(__file__).resolve().parents[2] / "AI"
 if str(AI_DIR) not in sys.path:
@@ -29,8 +33,21 @@ def run_scan(image: bytes, media_type: str) -> dict:
     return portfolio_scan.scan(image, media_type, provider="claude")
 
 
+def require_login(cred: HTTPAuthorizationCredentials | None = Depends(bearer)) -> CurrentUser:
+    """로그인 확인. 앱이 detail을 그대로 보여주므로 401 문구만 한국어로 바꾼다"""
+    try:
+        return get_current_user(cred)
+    except HTTPException as e:
+        if e.status_code == 401:
+            raise HTTPException(status_code=401, detail="로그인한 뒤에 사진으로 불러올 수 있어요")
+        raise
+
+
 @router.post("/portfolio/scan")
-async def scan_portfolio(image: UploadFile = File(...)):
+async def scan_portfolio(
+    image: UploadFile = File(...),
+    _user: CurrentUser = Depends(require_login),
+):
     media_type = (image.content_type or "").lower()
     if media_type == "image/jpg":
         media_type = "image/jpeg"
