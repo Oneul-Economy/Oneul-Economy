@@ -21,3 +21,7 @@ SessionLocal = sessionmaker(bind=engine)
 # 5) 모든 테이블 클래스의 부모
 class Base(DeclarativeBase):
     pass
+
+def get_db():
+    with SessionLocal() as session:
+        yield session            # 요청 처리하는 동안 빌려주고, 끝나면 with가 닫음

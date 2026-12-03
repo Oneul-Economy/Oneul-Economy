@@ -104,6 +104,7 @@ uvicorn api.main:app --reload
 | `GET /news/{id}/quiz` | 아직 자리만 있음. 항상 `404` (구현은 #31) |
 | `GET /me` | 로그인한 사용자 `{"uid", "email"}`. 아래 [로그인](#로그인-firebase) 참고 |
 | `POST /portfolio/scan` | 보유 종목 캡처 이미지(`image`) → `{"holdings": [...]}`. 아래 [캡처 인식](#캡처-인식-post-portfolioscan) 참고 |
+| `GET /prices?codes=005930,000660` | 로그인 필요. 국내 종목 시세 `{"prices": [{code, name, price, change_rate, currency, as_of, source}], "missing": [...]}`. 코드 최대 50개. 종목마다 장 마감(16:00) 뒤 처음 요청 때만 네이버 증권에서 가져오고 나머지는 저장한 값 (#63) |
 
 응답 형식은 `docs/data-format.md`의 `News`(#3)와 같습니다.
 
@@ -273,6 +274,7 @@ DATABASE_URL=sqlite:////절대/경로/test.db python -m db.init_db
 | `raw_articles` | 크롤러가 모은 원문 (`RawArticle` 형식, #3) |
 | `news` | AI 첨삭 결과 (`News` 형식, #3) |
 | `news_terms` | 기사별 용어. `news`의 `terms`를 한 줄씩 나눠 저장 |
+| `stock_prices` | 종목 시세 캐시 (`GET /prices`). 종목 하나당 1행 |
 
 - 시간(`published_at`, `crawled_at`)은 받은 문자열 그대로 저장합니다. `DateTime`으로 바꾸면 SQLite에서 `+09:00`이 사라지기 때문입니다.
 - 실제로 만들어진 테이블 구조는 `sqlite3 data/oneul.db ".schema"`로 확인할 수 있습니다.
