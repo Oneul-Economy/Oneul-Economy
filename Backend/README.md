@@ -246,6 +246,25 @@ python -c "import sqlite3; c=sqlite3.connect('data/oneul.db'); print({t: c.execu
 | `AI/results/`의 새 결과 파일 | `git clean -n AI/results`로 목록 확인 후 `git clean -f AI/results` |
 | `Backend/data/oneul.db` | `.gitignore`로 이미 제외됨 |
 
+### 매일 자동 실행
+
+위 순서를 `run_daily` 하나로 실행합니다. Backend 폴더에서 Backend 가상환경으로 실행합니다.
+
+```bash
+python -m pipeline.run_daily                 # 첨삭은 Claude
+python -m pipeline.run_daily --skip-crawl    # 크롤링 없이 기존 raw-article.json으로 (테스트용)
+```
+
+- 실패한 단계에서 멈추고, 로그는 `Backend/data/logs/YYYY-MM-DD.log`에 남습니다.
+- 검사에 떨어진 기사는 1번 다시 첨삭하고, 그래도 떨어지면 빼고 계속합니다.
+- 서버에서는 cron으로 매일 07:00 KST에 실행합니다. VM 시간대가 UTC라서 22시로 적습니다.
+
+```
+0 22 * * * cd /home/prescrafttt/Oneul-Economy/Backend && .venv/bin/python -m pipeline.run_daily >> data/logs/cron.log 2>&1
+```
+
+SQLite가 서버 디스크에 있어서 GitHub Actions 예약 실행으로는 DB에 쓸 수 없습니다.
+
 ## 환경 변수 파일
 
 키는 세 군데에 나눠 넣습니다. 모두 `.gitignore`로 제외되어 있으니 **절대 커밋하지 마세요.** 키 이름은 저장소 루트의 `.env.example` 참고.
@@ -283,6 +302,7 @@ DATABASE_URL=sqlite:////절대/경로/test.db python -m db.init_db
 
 - 새 테이블 추가: `python -m db.init_db`만 다시 실행하면 됩니다.
 - 기존 테이블의 열을 바꿈: `data/oneul.db`를 지우고 `python -m db.init_db`를 다시 실행한 뒤, 데이터를 다시 넣습니다.
+
 
 ## 로그인 (Firebase)
 

@@ -1,15 +1,13 @@
 """매일 실행: 크롤링 → 원문 적재 → (새 기사만) 첨삭 → 검사 → 첨삭 결과 적재.
-
 Backend 폴더에서 Backend 가상환경으로 실행한다.
     python -m pipeline.run_daily                 # 첨삭은 Claude
     python -m pipeline.run_daily --provider gemini
+    python -m pipeline.run_daily --skip-crawl    # 크롤링 없이 기존 raw-article.json으로 (테스트용)
 
-- 크롤링·적재는 Backend/.venv, 첨삭·검사는 AI/.venv의 파이썬으로 각각 실행한다.
-- 이미 news에 있는 기사는 다시 첨삭하지 않는다 (AI 비용 절약).
-- check.py를 통과한 결과만 load_news로 넣는다.
-- 첨삭용 키는 PIPELINE_ENV 파일(기본 ~/pipeline.env)이 있으면 거기서 읽는다.
-  API 서버가 읽지 않는 파일이라, 서버의 캡처 인식은 이 키로 켜지지 않는다.
-- 한 단계라도 실패가 있으면 마지막에 종료 코드 1 (cron 로그에서 알아채기 위함).
+- 단계가 실패하면 그 자리에서 멈추고 어느 단계인지 로그에 남긴다.
+- 검사(check.py)에 떨어진 기사는 1번 다시 첨삭하고, 그래도 떨어지면 그 기사만 빼고 계속한다.
+- load_news에는 이번에 크롤링한 기사의 결과만 넣는다.
+- 로그는 화면과 Backend/data/logs/YYYY-MM-DD.log에 함께 남는다 (git 제외).
 """
 import argparse
 import json
@@ -17,6 +15,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import traceback
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -30,97 +29,172 @@ BACKEND = Path(__file__).resolve().parent.parent
 REPO = BACKEND.parent
 AI = REPO / "AI"
 RAW_PATH = BACKEND / "pipeline" / "output" / "raw-article.json"
+LOG_DIR = BACKEND / "data" / "logs"
+
+log_file = None
+
+
+class StepFailed(Exception):
+    """어느 단계에서 멈췄는지 담는 예외."""
 
 
 def log(msg):
-    print(f"[{datetime.now(KST):%Y-%m-%d %H:%M:%S}] {msg}", flush=True)
+    line = f"[{datetime.now(KST):%Y-%m-%d %H:%M:%S}] {msg}"
+    print(line, flush=True)
+    if log_file:
+        log_file.write(line + "\n")
+        log_file.flush()
 
 
-def venv_python(folder: Path) -> str:
-    """folder/.venv의 파이썬 경로 (Windows·Linux 모두)"""
+def venv_python(folder):
     win = folder / ".venv" / "Scripts" / "python.exe"
     return str(win if win.exists() else folder / ".venv" / "bin" / "python")
 
 
-def run(cmd, cwd, env=None) -> int:
-    log("실행: " + " ".join(str(c) for c in cmd))
-    return subprocess.run(cmd, cwd=cwd, env=env).returncode
-
-
-def ai_env():
-    """첨삭용 환경 변수: 지금 환경 + PIPELINE_ENV 파일 (파일 값이 우선)"""
+def child_env(extra=None):
     env = dict(os.environ)
-    env_file = Path(os.getenv("PIPELINE_ENV", "~/pipeline.env")).expanduser()
-    if env_file.exists():
-        env.update({k: v for k, v in dotenv_values(env_file).items() if v})
-        log(f"첨삭 키 파일 사용: {env_file}")
+    env["PYTHONIOENCODING"] = "utf-8"  # 자식 프로세스 출력을 utf-8로 받기 (Windows 한글 깨짐 방지)
+    if extra:
+        env.update(extra)
     return env
 
 
-def main(provider: str) -> int:
-    problems = []
+def ai_env():
+    """AI 스크립트용 환경 변수. PIPELINE_ENV 파일(기본 ~/pipeline.env)이 있으면 그 값을 우선한다."""
+    path = Path(os.environ.get("PIPELINE_ENV", Path.home() / "pipeline.env"))
+    extra = {}
+    if path.exists():
+        extra = {k: v for k, v in dotenv_values(path).items() if v is not None}
+    return child_env(extra)
+
+
+def run(cmd, cwd, env=None):
+    """명령을 실행하고, 출력을 한 줄씩 화면과 로그 파일에 남긴다. 종료 코드를 돌려준다."""
+    log("실행: " + " ".join(str(c) for c in cmd))
+    proc = subprocess.Popen(
+        cmd, cwd=cwd, env=env or child_env(),
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, encoding="utf-8", errors="replace",
+    )
+    for line in proc.stdout:
+        print("    " + line.rstrip(), flush=True)
+        if log_file:
+            log_file.write("    " + line.rstrip() + "\n")
+    return proc.wait()
+
+
+def step(name, cmd, cwd, env=None):
+    """실패하면 멈추는 단계."""
+    log(f"== {name} ==")
+    code = run(cmd, cwd, env)
+    if code != 0:
+        raise StepFailed(f"{name} (종료 코드 {code})")
+
+
+def result_path(article, provider):
+    return AI / "results" / f"{article['id']}-{provider}-v2.json"
+
+
+def rewrite(articles, provider, ai_py, force=False):
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
+        json.dump(articles, f, ensure_ascii=False, indent=2)
+        path = f.name
+    cmd = [ai_py, "rewrite.py", path, "--provider", provider]
+    if force:
+        cmd.append("--force")
+    try:
+        return run(cmd, AI, env=ai_env())
+    finally:
+        os.unlink(path)
+
+
+def check(path, ai_py):
+    return path.exists() and run([ai_py, "check.py", str(path)], AI) == 0
+
+
+def pipeline(provider, skip_crawl):
     backend_py = venv_python(BACKEND)
     ai_py = venv_python(AI)
 
     # 1) 크롤링
-    if run([backend_py, "pipeline/crawl_news.py"], BACKEND) != 0:
-        log("크롤링 실패 → 중단")
-        return 1
+    if skip_crawl:
+        log("== 크롤링 == 건너뜀 (--skip-crawl, 기존 raw-article.json 사용)")
+    else:
+        step("크롤링", [backend_py, "pipeline/crawl_news.py"], BACKEND)
+
     raw = json.loads(RAW_PATH.read_text(encoding="utf-8"))
-    log(f"크롤링 {len(raw)}개")
     if not raw:
-        log("새로 수집한 기사가 없음 → 끝")
+        log("크롤링된 기사가 없어서 끝냅니다.")
         return 0
 
     # 2) 원문 적재
-    if run([backend_py, "-m", "pipeline.load_raw", str(RAW_PATH)], BACKEND) != 0:
-        problems.append("load_raw")
+    step("원문 적재", [backend_py, "-m", "pipeline.load_raw", str(RAW_PATH)], BACKEND)
 
-    # 3) 아직 첨삭하지 않은 기사만 고르기
+    # 3) 새 기사 고르기 (이미 news에 있는 기사는 건너뜀)
     with SessionLocal() as session:
-        done = {row[0] for row in session.query(News.id).all()}
+        done = {news_id for (news_id,) in session.query(News.id)}
     new = [a for a in raw if a["id"] not in done]
     log(f"새 기사 {len(new)}개 (이미 첨삭한 기사 {len(raw) - len(new)}개는 건너뜀)")
     if not new:
-        return 1 if problems else 0
+        log(f"끝: 크롤링 {len(raw)}, 새 기사 0, 적재 0")
+        return 0
 
-    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
-        json.dump(new, f, ensure_ascii=False)
-        new_path = f.name
+    # 4) 첨삭
+    log("== 첨삭 ==")
+    code = rewrite(new, provider, ai_py)
+    if code != 0 and not any(result_path(a, provider).exists() for a in new):
+        raise StepFailed(f"첨삭 (종료 코드 {code}, 결과 파일 없음)")
 
-    try:
-        # 4) 첨삭
-        if run([ai_py, "rewrite.py", new_path, "--provider", provider], AI, env=ai_env()) != 0:
-            problems.append("rewrite (일부 실패)")
-    finally:
-        os.unlink(new_path)
-
-    # 5) 검사: 기사마다 check.py를 돌려 통과한 결과만 남김
-    passed = []
+    # 5) 검사 → 떨어진 기사는 1번 다시 첨삭
+    log("== 검사 ==")
+    passed, retry, dropped = [], [], []
     for a in new:
-        result = AI / "results" / f"{a['id']}-{provider}-v2.json"
-        if not result.exists():
-            log(f"첨삭 결과 없음: {a['id']}")
-            continue
-        if run([ai_py, "check.py", str(result.relative_to(AI))], AI) == 0:
-            passed.append(result)
+        if check(result_path(a, provider), ai_py):
+            passed.append(a)
         else:
-            log(f"검사 실패, 넣지 않음: {result.name}")
-            problems.append(f"check {a['id']}")
+            log(f"검사 실패 또는 결과 없음: {a['id']}")
+            retry.append(a)
 
-    # 6) 첨삭 결과 적재
+    if retry:
+        log(f"== 다시 첨삭 ({len(retry)}개) ==")
+        rewrite(retry, provider, ai_py, force=True)
+        for a in retry:
+            if check(result_path(a, provider), ai_py):
+                passed.append(a)
+            else:
+                log(f"제외: {a['id']} (다시 첨삭해도 검사 실패)")
+                dropped.append(a)
+
+    # 6) 첨삭 결과 적재 (이번 기사 결과만)
     if passed:
-        if run([backend_py, "-m", "pipeline.load_news", *map(str, passed)], BACKEND) != 0:
-            problems.append("load_news")
+        files = [str(result_path(a, provider)) for a in passed]
+        step("결과 적재", [backend_py, "-m", "pipeline.load_news", *files], BACKEND)
 
-    log(f"끝: 크롤링 {len(raw)}, 새 기사 {len(new)}, 적재 {len(passed)}")
-    if problems:
-        log("실패: " + ", ".join(problems))
-        return 1
+    log(f"끝: 크롤링 {len(raw)}, 새 기사 {len(new)}, 적재 {len(passed)}, 제외 {len(dropped)}")
     return 0
+
+
+def main(provider, skip_crawl):
+    global log_file
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    log_file = open(LOG_DIR / f"{datetime.now(KST):%Y-%m-%d}.log", "a", encoding="utf-8")
+    try:
+        log(f"시작 (provider={provider})")
+        return pipeline(provider, skip_crawl)
+    except StepFailed as e:
+        log(f"중단: {e} 단계에서 실패")
+        return 1
+    except Exception:
+        log("중단: 예상하지 못한 오류\n" + traceback.format_exc())
+        return 1
+    finally:
+        log_file.close()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="매일 크롤링 → 첨삭 → 적재")
-    parser.add_argument("--provider", default="claude", help="첨삭 모델 (기본 claude)")
-    sys.exit(main(parser.parse_args().provider))
+    parser.add_argument("--provider", default="claude", choices=["claude", "gemini"])
+    parser.add_argument("--skip-crawl", action="store_true",
+                        help="크롤링 없이 기존 raw-article.json으로 진행 (테스트용)")
+    args = parser.parse_args()
+    sys.exit(main(args.provider, args.skip_crawl))
