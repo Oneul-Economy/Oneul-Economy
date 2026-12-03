@@ -101,7 +101,8 @@ uvicorn api.main:app --reload
 | --- | --- |
 | `GET /news?limit=20&offset=0` | News 배열, 최신순. `limit`은 1~100 |
 | `GET /news/{id}` | News 하나. 없으면 `404` + `{"detail": "news not found"}` |
-| `GET /news/{id}/quiz` | 아직 자리만 있음. 항상 `404` (구현은 #31) |
+| `GET /news/{id}/quiz` | 용어 퀴즈. `AI/results/quiz/{id}-quiz-*.json`을 그대로 응답. 파일이 없으면 `404` + `quiz not found` (#31 간단 버전) |
+| `GET /news/{id}/ox-quiz` | OX 퀴즈. `AI/results/ox/{id}-ox-*.json`을 그대로 응답. 없으면 `404` |
 | `GET /me` | 로그인한 사용자 `{"uid", "email"}`. 아래 [로그인](#로그인-firebase) 참고 |
 | `POST /portfolio/scan` | 보유 종목 캡처 이미지(`image`) → `{"holdings": [...]}`. 아래 [캡처 인식](#캡처-인식-post-portfolioscan) 참고 |
 

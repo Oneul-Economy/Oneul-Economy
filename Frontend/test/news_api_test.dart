@@ -45,4 +45,35 @@ void main() {
     final client = MockClient((_) async => http.Response('{}', 404));
     expect(fetchNews('nope', client: client), throwsA(isA<NewsApiException>()));
   });
+
+  test('OX 퀴즈는 /news/{id}/ox-quiz에서 받고, 404면 예외', () async {
+    late Uri called;
+    final ok = MockClient((req) async {
+      called = req.url;
+      return http.Response.bytes(
+        utf8.encode(
+          jsonEncode({
+            'news_id': 'n1',
+            'quizzes': [
+              {
+                'id': 'n1-ox1',
+                'question': '질문',
+                'answer': true,
+                'explanation': '해설',
+              },
+            ],
+          }),
+        ),
+        200,
+      );
+    });
+    final ox = await fetchOxQuiz('n1', client: ok);
+    expect(called.path, '/news/n1/ox-quiz');
+    expect(ox.quizzes.single.answer, isTrue);
+
+    final notFound = MockClient(
+      (_) async => http.Response('{"detail":"quiz not found"}', 404),
+    );
+    expect(fetchQuiz('n1', client: notFound), throwsA(isA<NewsApiException>()));
+  });
 }

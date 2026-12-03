@@ -171,6 +171,12 @@ def pipeline(provider, skip_crawl):
         files = [str(result_path(a, provider)) for a in passed]
         step("결과 적재", [backend_py, "-m", "pipeline.load_news", *files], BACKEND)
 
+        # 7) 퀴즈 만들기 (API가 AI/results/quiz·ox 파일을 그대로 줌). 실패해도 기사는 그대로, 앱은 "준비 중"
+        for script in ("quiz.py", "ox_quiz.py"):
+            log(f"== 퀴즈: {script} ==")
+            if run([ai_py, script, *files, "--provider", provider], AI, env=ai_env()) != 0:
+                log(f"퀴즈 만들기 실패: {script} (기사는 적재됨)")
+
     log(f"끝: 크롤링 {len(raw)}, 새 기사 {len(new)}, 적재 {len(passed)}, 제외 {len(dropped)}")
     return 0
 
