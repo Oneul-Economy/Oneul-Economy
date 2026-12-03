@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../models/news.dart';
+import '../models/ox_quiz.dart';
+import '../models/quiz.dart';
 import 'api_config.dart';
 
 class NewsApiException implements Exception {
@@ -48,4 +50,22 @@ Future<List<News>> fetchNewsList({
 Future<News> fetchNews(String id, {http.Client? client}) async {
   final json = await _getJson('/news/${Uri.encodeComponent(id)}', client);
   return News.fromJson(json as Map<String, dynamic>);
+}
+
+/// 기사의 용어 퀴즈 (`GET /news/{id}/quiz`). 없으면 404 → [NewsApiException].
+Future<Quiz> fetchQuiz(String newsId, {http.Client? client}) async {
+  final json = await _getJson(
+    '/news/${Uri.encodeComponent(newsId)}/quiz',
+    client,
+  );
+  return Quiz.fromJson(json as Map<String, dynamic>);
+}
+
+/// 기사의 OX 퀴즈 (`GET /news/{id}/ox-quiz`). 없으면 404 → [NewsApiException].
+Future<OxQuiz> fetchOxQuiz(String newsId, {http.Client? client}) async {
+  final json = await _getJson(
+    '/news/${Uri.encodeComponent(newsId)}/ox-quiz',
+    client,
+  );
+  return OxQuiz.fromJson(json as Map<String, dynamic>);
 }

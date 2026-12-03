@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../api/news_api.dart';
 import '../models/news.dart';
 import '../models/ox_quiz.dart';
 import '../models/quiz.dart';
@@ -11,7 +12,9 @@ import 'journal_screens.dart' show JournalWriteScreen;
 import 'ox_quiz_screen.dart';
 import 'quiz_screen.dart';
 
-/// OX 퀴즈 예시 문제. 서버에 OX 퀴즈 API(#31)가 생기기 전까지 쓴다.
+/// OX 퀴즈 예시 문제. 서버 없이 샘플 기사로 볼 때만 쓴다 (샘플 기사 내용에 맞춘 문제).
+const sampleNewsId = '20261105-005930-002'; // assets/mock/news.json
+
 OxQuiz sampleOxQuiz(News news) {
   return OxQuiz(
     newsId: news.id,
@@ -51,7 +54,15 @@ Future<void> showQuizPicker(BuildContext context, News news, {Quiz? quiz}) {
     ),
     builder: (sheetContext) {
       Future<void> openTermQuiz() async {
-        final q = quiz ?? await loadQuiz();
+        // 서버 퀴즈 → 안 되면 샘플 퀴즈 (샘플 기사에만 맞음, canOpenQuiz가 id로 거름)
+        var q = quiz;
+        if (q == null) {
+          try {
+            q = await fetchQuiz(news.id);
+          } catch (_) {
+            q = await loadQuiz();
+          }
+        }
         if (!sheetContext.mounted) return;
         if (!canOpenQuiz(news, q)) {
           showToast(sheetContext, '이 기사의 용어 퀴즈는 준비 중이에요');
@@ -66,12 +77,24 @@ Future<void> showQuizPicker(BuildContext context, News news, {Quiz? quiz}) {
         );
       }
 
-      void openOxQuiz() {
+      Future<void> openOxQuiz() async {
+        OxQuiz? q;
+        try {
+          q = await fetchOxQuiz(news.id);
+        } catch (_) {
+          // 서버에 없으면 샘플 기사일 때만 예시 문제 (다른 기사에 엉뚱한 문제가 나오지 않게)
+          if (news.id == sampleNewsId) q = sampleOxQuiz(news);
+        }
+        if (!sheetContext.mounted) return;
+        if (q == null || q.quizzes.isEmpty) {
+          showToast(sheetContext, '이 기사의 OX 퀴즈는 준비 중이에요');
+          return;
+        }
         Navigator.pop(sheetContext);
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => OxQuizScreen(quiz: sampleOxQuiz(news), news: news),
+            builder: (_) => OxQuizScreen(quiz: q!, news: news),
           ),
         );
       }

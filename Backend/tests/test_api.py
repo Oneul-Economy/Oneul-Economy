@@ -5,6 +5,8 @@
 → TestClient가 실제 서버 없이 app에 HTTP 요청을 보낸다.
 진짜 DB(data/oneul.db)는 건드리지 않는다.
 """
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -100,8 +102,17 @@ def test_cors_allows_localhost_any_port(client):
     assert r.headers["access-control-allow-origin"] == "http://localhost:54321"
 
 
-def test_quiz_placeholder_404(client):
-    """퀴즈는 아직 자리표시(#31): 기사가 있어도 404 'quiz not found'."""
-    r = client.get(f"/news/{NEWS_ID}/quiz")
-    assert r.status_code == 404
-    assert r.json() == {"detail": "quiz not found"}
+def test_quiz_from_files(client, tmp_path, monkeypatch):
+    """퀴즈는 AI/results/{quiz,ox}/ 파일을 그대로 준다. 파일이 없으면 'quiz not found'."""
+    from api import main
+    monkeypatch.setattr(main, "AI_RESULTS", tmp_path)
+    (tmp_path / "quiz").mkdir()
+    quiz = {"news_id": NEWS_ID, "quizzes": [{"id": f"{NEWS_ID}-q1"}]}
+    (tmp_path / "quiz" / f"{NEWS_ID}-quiz-claude-v1.json").write_text(json.dumps(quiz), encoding="utf-8")
+
+    assert client.get(f"/news/{NEWS_ID}/quiz").json() == quiz
+    r = client.get(f"/news/{NEWS_ID}/ox-quiz")
+    assert r.status_code == 404 and r.json() == {"detail": "quiz not found"}
+    r = client.get("/news/없는-기사/quiz")
+    assert r.status_code == 404 and r.json() == {"detail": "news not found"}
+
