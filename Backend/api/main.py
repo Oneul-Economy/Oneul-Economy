@@ -5,8 +5,9 @@ from sqlalchemy.orm import Session, selectinload
 
 from api.auth import router as auth_router
 from api.portfolio import router as portfolio_router
+from api.prices import router as prices_router
 from api.schemas import NewsOut, to_out
-from db.database import SessionLocal
+from db.database import get_db
 from db.models import News
 
 app = FastAPI(title="오늘의 경제 API")
@@ -18,11 +19,7 @@ app.add_middleware(
 )
 app.include_router(auth_router)
 app.include_router(portfolio_router)
-
-def get_db():
-    with SessionLocal() as session:
-        yield session            # 요청 처리하는 동안 빌려주고, 끝나면 with가 닫음
-
+app.include_router(prices_router)
 
 @app.get("/news", response_model=list[NewsOut])
 def list_news(

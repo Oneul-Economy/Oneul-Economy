@@ -47,3 +47,16 @@ class RawArticle(Base):
     url: Mapped[str]
     published_at: Mapped[str]
     crawled_at: Mapped[str]
+
+
+class StockPrice(Base):
+    """종목 시세 캐시 (#63). 종목 하나당 1행, 장 마감 뒤 처음 요청 때 다시 가져온다"""
+    __tablename__ = "stock_prices"
+
+    code: Mapped[str] = mapped_column(primary_key=True)  # 국내 6자리 (예: 005930)
+    name: Mapped[str]
+    price: Mapped[int]          # 원
+    change_rate: Mapped[float]  # 전일 대비 %, 하락이면 음수
+    as_of: Mapped[str]          # 시세 시각 (+09:00 문자열)
+    source: Mapped[str]
+    fetched_at: Mapped[str]     # 우리가 가져온 시각 (+09:00 문자열)
