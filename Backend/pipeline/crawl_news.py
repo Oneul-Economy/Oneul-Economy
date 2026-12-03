@@ -14,13 +14,17 @@ HERE = Path(__file__).parent
 load_dotenv(HERE / ".env")
 OUTPUT_PATH = HERE / "output" / "raw-article.json"
 
-load_dotenv()
-
 KST = timezone(timedelta(hours=9))
 
-STOCK_NAME = "삼성전자"
-STOCK_CODE = "005930"  # 문자열! 숫자로 쓰면 앞의 00이 사라짐
-MAX_ARTICLES = 5
+# 매일 크롤링할 종목. code는 문자열(앞의 0 유지), query는 검색하고 기사 제목에서 찾을 단어
+STOCKS = [
+    {"code": "005930", "name": "삼성전자", "query": "삼성전자"},
+    {"code": "000660", "name": "SK하이닉스", "query": "SK하이닉스"},
+    {"code": "005380", "name": "현대차", "query": "현대차"},
+    {"code": "035420", "name": "NAVER", "query": "네이버"},
+    {"code": "035720", "name": "카카오", "query": "카카오"},
+]
+MAX_ARTICLES = 5  # 종목당
 
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
@@ -51,7 +55,7 @@ def fetch_news_list(query):
     articles = []
     for item in res.json()["items"]:
         title = BeautifulSoup(item["title"], "html.parser").get_text()
-        if query not in title:  # 제목에 종목명이 있는 기사만
+        if query not in title:  # 제목에 검색어(종목명)가 있는 기사만
             continue
         if "n.news.naver.com" not in item["link"]:  # 네이버 뉴스 링크만
             continue
@@ -122,12 +126,12 @@ def naver_article_key(url):
     return f"{m.group(1)}-{m.group(2)}" if m else None
 
 # ---------- RawArticle 변환 / 저장 ----------
-def to_raw_article(item, article, key):
+def to_raw_article(item, article, key, stock):
     published = parsedate_to_datetime(item["pubDate"]).astimezone(KST)
     return {
-        "id": f"{published:%Y%m%d}-{STOCK_CODE}-{key}",
-        "stock_code": STOCK_CODE,
-        "stock_name": STOCK_NAME,
+        "id": f"{published:%Y%m%d}-{stock['code']}-{key}",
+        "stock_code": stock["code"],
+        "stock_name": stock["name"],
         "press": article["press"],
         "title": article["title"],
         "content": article["body"],
@@ -145,55 +149,58 @@ def save_json(data, path=OUTPUT_PATH):
 
 # ---------- 실행 ----------
 if __name__ == "__main__":
-    articles = fetch_news_list(STOCK_NAME)
-    print(f"목록 {len(articles)}개 선택됨\n")
-
     raw_articles = []
-    seen = set()  # 이번 실행에서 이미 본 기사 번호 (같은 기사가 목록에 두 번 나올 때 거르기)
-    failed = [] # 실패한 링크 저장
+    seen = set()    # (종목코드, 기사번호): 같은 실행 안에서 같은 기사를 두 번 넣지 않기
+    fetched = {}    # 기사번호 → 본문. 두 종목에 같은 기사가 걸리면 다시 요청하지 않기
+    failed = []     # 실패한 링크 저장
 
     try:
-        for item in articles:
-            link = item["link"]
+        for stock in STOCKS:
+            articles = fetch_news_list(stock["query"])
+            print(f"\n[{stock['name']}] 목록 {len(articles)}개 선택됨")
 
-            key = naver_article_key(link)  # "050-0000112859"
-            if key is None:
-                print(f"기사 번호 없음: {link}")
-                failed.append(link)
-                continue
-            if key in seen:
-                print(f"중복 기사 건너뜀: {link}")
-                continue
-            seen.add(key)
+            for item in articles:
+                link = item["link"]
 
-            time.sleep(1) #요청 사이 1초 쉬기
+                key = naver_article_key(link)  # "050-0000112859"
+                if key is None:
+                    print(f"기사 번호 없음: {link}")
+                    failed.append(link)
+                    continue
+                if (stock["code"], key) in seen:
+                    print(f"중복 기사 건너뜀: {link}")
+                    continue
+                seen.add((stock["code"], key))
 
-            try:
-                article = fetch_article(link)
-            except requests.RequestException as e:
-                print(f"기사 가져오기 실패: {link} ({e})")
-                failed.append(link)
-                continue
+                if key in fetched:
+                    article = fetched[key]
+                else:
+                    time.sleep(1)  # 요청 사이 1초 쉬기
+                    try:
+                        article = fetch_article(link)
+                    except requests.RequestException as e:
+                        print(f"기사 가져오기 실패: {link} ({e})")
+                        failed.append(link)
+                        continue
+                    fetched[key] = article
 
-            if article is None:
-                print(f"본문 없음(구조 다름): {link}")
-                failed.append(link)
-                continue
+                if article is None:
+                    print(f"본문 없음(구조 다름): {link}")
+                    failed.append(link)
+                    continue
 
-            if not article["press"]:
-                print(f"언론사 정보 없음: {link}")
-                failed.append(link)
-                continue
+                if not article["press"]:
+                    print(f"언론사 정보 없음: {link}")
+                    failed.append(link)
+                    continue
 
-            if not article["title"]:
-                article["title"] = item["title"] # 제목이 없으면 item["title"]을 넣는다.
+                if not article["title"]:
+                    article = {**article, "title": item["title"]}  # 제목이 없으면 검색 결과 제목
 
-            raw_articles.append(to_raw_article(item, article, key))
-            print("수집:", article["press"], "|", article["title"])
+                raw_articles.append(to_raw_article(item, article, key, stock))
+                print("수집:", stock["name"], "|", article["press"], "|", article["title"])
 
-    finally: # 항상 실행됨
+    finally:  # 항상 실행됨
         save_json(raw_articles)
         if failed:
-            print(f"실패 {len(failed)}개: "+", ".join(failed))
-
-
+            print(f"실패 {len(failed)}개: " + ", ".join(failed))
