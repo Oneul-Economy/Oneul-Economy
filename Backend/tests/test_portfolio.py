@@ -1,10 +1,17 @@
-"""포트폴리오 캡처 인식 API 테스트. 진짜 AI 대신 run_scan을 가짜로 바꿔 끼운다."""
+"""포트폴리오 캡처 인식 API 테스트. 진짜 AI 대신 run_scan을, 진짜 Firebase 대신 verify_token을 가짜로 바꿔 끼운다."""
+import pytest
 from fastapi.testclient import TestClient
 
-from api import portfolio
+from api import auth, portfolio
 from api.main import app
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def logged_in(monkeypatch):
+    """기본은 로그인한 상태. 로그인 테스트에서만 따로 바꾼다"""
+    monkeypatch.setattr(auth, "verify_token", lambda token: {"uid": "test-uid"})
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
 RESULT = {"holdings": [{
@@ -13,8 +20,27 @@ RESULT = {"holdings": [{
 }]}
 
 
-def post(data=PNG, content_type="image/png"):
-    return client.post("/portfolio/scan", files={"image": ("cap.png", data, content_type)})
+def post(data=PNG, content_type="image/png", headers={"Authorization": "Bearer good"}):
+    return client.post("/portfolio/scan", files={"image": ("cap.png", data, content_type)}, headers=headers)
+
+
+def test_scan_without_token_401(monkeypatch):
+    """토큰 없이 부르면 AI를 부르지 않고 401"""
+    called = []
+    monkeypatch.setattr(portfolio, "run_scan", lambda image, media_type: called.append(1))
+    r = post(headers={})
+    assert r.status_code == 401
+    assert r.json() == {"detail": "로그인한 뒤에 사진으로 불러올 수 있어요"}
+    assert called == []
+
+
+def test_scan_invalid_token_401(monkeypatch):
+    """가짜 토큰이면 401"""
+    def fake_verify(token):
+        raise ValueError("bad token")
+    monkeypatch.setattr(auth, "verify_token", fake_verify)
+    monkeypatch.setattr(portfolio, "run_scan", lambda image, media_type: RESULT)
+    assert post().status_code == 401
 
 
 def test_scan_ok(monkeypatch):
