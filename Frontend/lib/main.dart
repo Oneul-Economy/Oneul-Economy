@@ -1,10 +1,21 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import 'auth/auth.dart';
+import 'firebase_options.dart';
 import 'screens/main_shell.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_fonts.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    startAuth();
+  } catch (e) {
+    // 설정 전이어도 기사·퀴즈는 볼 수 있게 앱은 켠다 (로그인만 안 됨)
+    debugPrint('Firebase 연결 안 됨: $e');
+  }
   runApp(const OneulEconomyApp());
 }
 
