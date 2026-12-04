@@ -2124,8 +2124,8 @@ class JournalCompleteScreen extends StatelessWidget {
     // 이번 주 (일요일 시작)
     final sunday = today.subtract(Duration(days: today.weekday % 7));
     final week = [for (var i = 0; i < 7; i++) sunday.add(Duration(days: i))];
+    // 방금 쓴 일지도 _journal 맨 앞에 들어 있어서 오늘은 그 예측이 나온다
     Prediction? predictionOn(DateTime d) {
-      if (_sameDay(d, today)) return prediction;
       for (final e in _journal.value) {
         if (_sameDay(e.date, d)) return e.prediction;
       }
@@ -2256,14 +2256,15 @@ class JournalCompleteScreen extends StatelessWidget {
 
             _SharpButton(
               label: '일지에서 보기',
-              onPressed: () => Navigator.pop(context),
+              // 기사·홈에서 쓰기를 열었어도 일지 탭으로
+              onPressed: () => MainShell.goTab(context, MainShell.journal),
               fontSize: 15,
               padding: const EdgeInsets.symmetric(vertical: 16),
             ),
             const SizedBox(height: 6),
             Center(
               child: TextButton(
-                onPressed: () => MainShell.goHome(context),
+                onPressed: () => MainShell.goTab(context, MainShell.home),
                 child: Text(
                   '홈으로',
                   style: _sans(size: 13, color: AppColors.muted),

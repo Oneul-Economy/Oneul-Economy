@@ -266,7 +266,7 @@ class _MyInvestmentRow extends StatelessWidget {
       builder: (context, _) {
         final total = portfolioStore.totalKrw;
         return InkWell(
-          onTap: () => MainShell.selectTab(context, MainShell.portfolio),
+          onTap: () => MainShell.goTab(context, MainShell.portfolio),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Row(
@@ -456,7 +456,7 @@ class _TodayJournal extends StatelessWidget {
             ),
             const Spacer(),
             InkWell(
-              onTap: () => MainShell.selectTab(context, MainShell.journal),
+              onTap: () => MainShell.goTab(context, MainShell.journal),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Text(

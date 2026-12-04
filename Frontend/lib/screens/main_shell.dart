@@ -19,13 +19,11 @@ class MainShell extends StatefulWidget {
   /// 지금 고른 탭. 위에 덮인 화면(퀴즈 결과 등)에서도 바꿀 수 있게 전역으로 둔다.
   static final tab = ValueNotifier<int>(home);
 
-  /// 다른 화면에서 탭을 바꿀 때 (예: 홈의 '내 투자' → 포트폴리오 탭).
-  static void selectTab(BuildContext context, int index) => tab.value = index;
-
-  /// 위에 열린 화면을 모두 닫고 홈 탭으로. ('홈으로' 버튼)
-  static void goHome(BuildContext context) {
+  /// 위에 열린 화면(기사, 일지 완료 등)을 모두 닫고 [index] 탭으로.
+  /// 예: 홈의 '내 투자' → 포트폴리오 탭, 퀴즈 결과의 '홈으로' → 홈 탭.
+  static void goTab(BuildContext context, int index) {
     Navigator.popUntil(context, (r) => r.isFirst);
-    tab.value = home;
+    tab.value = index;
   }
 
   @override
