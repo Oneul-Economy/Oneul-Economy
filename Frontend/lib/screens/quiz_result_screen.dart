@@ -139,7 +139,7 @@ class QuizResultScreen extends StatelessWidget {
               const SizedBox(height: 10),
               OutlinedButton(
                 // 본문에서 퀴즈를 열었어도 본문이 아니라 홈 탭으로
-                onPressed: () => MainShell.goHome(context),
+                onPressed: () => MainShell.goTab(context, MainShell.home),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.ink,
                   side: const BorderSide(color: AppColors.ink),
