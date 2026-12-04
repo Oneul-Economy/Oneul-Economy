@@ -874,7 +874,6 @@ class _OnboardingBasicInfoScreenState extends State<OnboardingBasicInfoScreen> {
       if (mounted) setState(() => _saving = false);
     }
   }
-  final _ageController = TextEditingController(text: '28');
   String _selectedIncome = '3천~5천만원';
 
   static const _incomes = [
@@ -889,7 +888,6 @@ class _OnboardingBasicInfoScreenState extends State<OnboardingBasicInfoScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _ageController.dispose();
     super.dispose();
   }
 
@@ -931,7 +929,7 @@ class _OnboardingBasicInfoScreenState extends State<OnboardingBasicInfoScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                '나이와 수입은 눈높이에 맞는 기사를 고르는 데만 사용해요.',
+                '프로필에 사용할 이름을 입력해 주세요.',
                 style: TextStyle(
                   fontFamily: AppFonts.sans,
                   color: AppColors.muted,
@@ -944,17 +942,6 @@ class _OnboardingBasicInfoScreenState extends State<OnboardingBasicInfoScreen> {
               TextField(
                 controller: _nameController,
                 decoration: _inputDecoration(hint: '이름 입력'),
-              ),
-              const SizedBox(height: 16),
-              _fieldLabel('나이'),
-              const SizedBox(height: 6),
-              TextField(
-                controller: _ageController,
-                keyboardType: TextInputType.number,
-                decoration: _inputDecoration(
-                  hint: '나이 입력',
-                  suffixText: '세',
-                ),
               ),
               const SizedBox(height: 18),
               _fieldLabel('연 수입'),

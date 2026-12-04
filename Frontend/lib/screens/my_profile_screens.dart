@@ -420,7 +420,6 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       if (mounted) setState(() => _saving = false);
     }
   }
-  final _ageController = TextEditingController(text: '28');
   String _selectedIncome = '3천~5천만원';
   final List<String> _stocks = ['삼성전자', 'SK하이닉스', '현대차', 'NAVER'];
   final List<String> _keywords = ['#반도체', '#환율', '#AI'];
@@ -437,7 +436,6 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _ageController.dispose();
     super.dispose();
   }
 
@@ -545,14 +543,6 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               controller: _nameController,
               onChanged: (_) => setState(() {}),
               decoration: _profileInput(),
-            ),
-            const SizedBox(height: 14),
-            _profileLabel('나이'),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _ageController,
-              keyboardType: TextInputType.number,
-              decoration: _profileInput(suffixText: '세'),
             ),
             const SizedBox(height: 16),
             _profileLabel('연 수입'),
