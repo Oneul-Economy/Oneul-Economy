@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 from api.auth import router as auth_router
 from api.portfolio import router as portfolio_router
 from api.prices import router as prices_router
+from api.stocks import router as stocks_router
 from api.schemas import NewsOut, to_out
 from db.database import get_db
 from db.models import News
@@ -23,6 +24,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(portfolio_router)
 app.include_router(prices_router)
+app.include_router(stocks_router)
 
 @app.get("/news", response_model=list[NewsOut])
 def list_news(

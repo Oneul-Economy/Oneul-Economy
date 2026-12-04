@@ -33,6 +33,17 @@ class Holding {
                 ? quantity! * avgPrice!
                 : null);
 
+  Holding withStockCode(String code) => Holding(
+    stockName: stockName,
+    stockCode: code,
+    quantity: quantity,
+    avgPrice: avgPrice,
+    marketValue: marketValue,
+    currency: currency,
+    price: price,
+    changeRate: changeRate,
+  );
+
   Holding withPrice(double price, double changeRate) => Holding(
     stockName: stockName,
     stockCode: stockCode,
@@ -79,17 +90,18 @@ class Holding {
         avgPrice: avgPrice,
       );
     }
-    final changed = quantity != base.quantity || avgPrice != base.avgPrice;
+    final renamed = stockName.trim() != base.stockName.trim();
+    final changed = renamed || quantity != base.quantity || avgPrice != base.avgPrice;
     return Holding(
       stockName: stockName,
-      stockCode: base.stockCode,
+      stockCode: renamed ? null : base.stockCode,
       quantity: quantity,
       avgPrice: avgPrice,
       // 수량·단가를 고치면 캡처의 평가금액은 더 이상 맞지 않을 수 있어 버림
       marketValue: changed ? null : base.marketValue,
       currency: base.currency,
-      price: base.price,
-      changeRate: base.changeRate,
+      price: renamed ? null : base.price,
+      changeRate: renamed ? null : base.changeRate,
     );
   }
 }

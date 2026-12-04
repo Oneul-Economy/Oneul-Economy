@@ -13,10 +13,15 @@ class PortfolioStore extends ChangeNotifier {
   DateTime? _updatedAt;
   bool _isSample = false;
   DateTime? _pricesAsOf;
+  bool _pricesLoading = false;
+  String? _pricesMessage;
+  int _priceRequest = 0;
 
   List<Holding> get holdings => List.unmodifiable(_holdings);
   DateTime? get updatedAt => _updatedAt;
   bool get isEmpty => _holdings.isEmpty;
+  bool get pricesLoading => _pricesLoading;
+  String? get pricesMessage => _pricesMessage;
 
   /// 서버 없이 화면을 둘러보려고 예시 포트폴리오를 넣은 상태인지.
   bool get isSample => _isSample;
@@ -46,6 +51,7 @@ class PortfolioStore extends ChangeNotifier {
     _updatedAt = DateTime.now();
     _isSample = false;
     _pricesAsOf = null;
+    _pricesMessage = null;
     notifyListeners();
     refreshPrices();
   }
@@ -54,34 +60,85 @@ class PortfolioStore extends ChangeNotifier {
   /// 로그인 전이거나 실패하면 그대로 둔다 (캡처 값 유지).
   Future<void> refreshPrices({
     Future<List<Quote>> Function(List<String> codes) fetch = fetchPrices,
+    Future<Map<String, String>> Function(List<String> names) resolve = resolveStockCodes,
   }) async {
-    final codes = {
-      for (final h in _holdings)
-        if (h.currency == 'KRW' && h.stockCode != null) h.stockCode!,
-    }.toList();
-    if (!loggedIn.value || codes.isEmpty) return;
-
-    final List<Quote> quotes;
-    try {
-      quotes = await fetch(codes);
-    } catch (e) {
-      debugPrint('시세 갱신 실패: $e');
+    final request = ++_priceRequest;
+    _pricesMessage = null;
+    if (!loggedIn.value || _holdings.isEmpty) {
+      _pricesLoading = false;
+      if (_holdings.isNotEmpty) _pricesMessage = '로그인하면 국내 종목 시세를 조회할 수 있어요.';
+      notifyListeners();
       return;
     }
-    if (quotes.isEmpty) return;
-    final byCode = {for (final q in quotes) q.code: q};
-    // 기다리는 동안 종목이 바뀌었을 수 있어 지금 목록에 코드로 맞춰 넣는다
-    _holdings = [
-      for (final h in _holdings)
-        if (byCode[h.stockCode] case final q?)
-          h.withPrice(q.price, q.changeRate)
-        else
-          h,
-    ];
-    _pricesAsOf = quotes
-        .map((q) => q.asOf)
-        .reduce((a, b) => a.isAfter(b) ? a : b);
+    _pricesLoading = true;
     notifyListeners();
+    try {
+      final names = {
+        for (final h in _holdings)
+          if (h.currency == 'KRW' && (h.stockCode?.trim().isEmpty ?? true)) h.stockName,
+      }.toList();
+      if (names.isNotEmpty) {
+        try {
+          final resolved = await resolve(names);
+          if (request != _priceRequest || !loggedIn.value) return;
+          _holdings = [
+            for (final h in _holdings)
+              if (h.currency == 'KRW' &&
+                  (h.stockCode?.trim().isEmpty ?? true) &&
+                  resolved[h.stockName] != null)
+                h.withStockCode(resolved[h.stockName]!)
+              else
+                h,
+          ];
+        } catch (e) {
+          if (request != _priceRequest) return;
+          debugPrint('종목명 조회 실패: $e');
+          _pricesMessage = '종목명 조회에 실패했어요. 서버 연결을 확인하고 다시 시도해 주세요.';
+        }
+      }
+      if (request != _priceRequest || !loggedIn.value) return;
+      final codes = {
+        for (final h in _holdings)
+          if (h.currency == 'KRW' && (h.stockCode?.isNotEmpty ?? false)) h.stockCode!,
+      }.toList();
+      final quotes = <Quote>[];
+      for (var start = 0; start < codes.length; start += 50) {
+        final end = start + 50 < codes.length ? start + 50 : codes.length;
+        quotes.addAll(await fetch(codes.sublist(start, end)));
+        if (request != _priceRequest || !loggedIn.value) return;
+      }
+      final byCode = {for (final q in quotes) q.code: q};
+      _holdings = [
+        for (final h in _holdings)
+          if (h.currency == 'KRW' && byCode[h.stockCode] != null)
+            h.withPrice(byCode[h.stockCode]!.price, byCode[h.stockCode]!.changeRate)
+          else
+            h,
+      ];
+      if (quotes.isNotEmpty) {
+        _pricesAsOf = quotes.map((q) => q.asOf).reduce((a, b) => a.isBefore(b) ? a : b);
+      }
+      final unresolved = _holdings.where((h) => h.currency == 'KRW' &&
+          (h.stockCode?.trim().isEmpty ?? true)).length;
+      if (_pricesMessage == null) {
+        if (unresolved > 0) {
+          _pricesMessage = '$unresolved개 종목의 코드를 찾지 못했어요. 종목명을 확인해 주세요.';
+        } else if (codes.any((code) => !byCode.containsKey(code))) {
+          _pricesMessage = '일부 종목의 시세를 받지 못했어요. 이전 금액을 유지합니다.';
+        } else if (codes.isEmpty) {
+          _pricesMessage = '현재 시세 조회는 국내 종목만 지원해요.';
+        }
+      }
+    } catch (e) {
+      if (request != _priceRequest) return;
+      debugPrint('시세 갱신 실패: $e');
+      _pricesMessage = '시세 조회에 실패했어요. 이전 금액을 유지합니다. 다시 시도해 주세요.';
+    } finally {
+      if (request == _priceRequest) {
+        _pricesLoading = false;
+        notifyListeners();
+      }
+    }
   }
 
   /// 예시 포트폴리오로 채운다 ('mock 데이터로 계속하기').
@@ -93,6 +150,9 @@ class PortfolioStore extends ChangeNotifier {
 
   @visibleForTesting
   void clear() {
+    _priceRequest++;
+    _pricesLoading = false;
+    _pricesMessage = null;
     _holdings = const [];
     _updatedAt = null;
     _isSample = false;

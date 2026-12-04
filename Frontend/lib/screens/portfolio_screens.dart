@@ -230,6 +230,26 @@ class _PortfolioBody extends StatelessWidget {
             ),
           ),
         ],
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                portfolioStore.pricesLoading
+                    ? '종목 확인 및 시세 조회 중…'
+                    : portfolioStore.pricesMessage ?? '',
+                style: TextStyle(color: AppColors.muted, fontSize: 11),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: portfolioStore.pricesLoading
+                  ? null
+                  : () => portfolioStore.refreshPrices(),
+              icon: const Icon(Icons.refresh, size: 16),
+              label: const Text('시세 새로고침'),
+            ),
+          ],
+        ),
         const SizedBox(height: 16),
 
         // 재첨부 / 종목 수정하기 버튼
@@ -501,13 +521,24 @@ class _HoldingRow extends StatelessWidget {
                 Text(
                   h.changeRate == null
                       ? h.stockCode!
-                      : '${h.stockCode} · ${h.changeRate! > 0 ? '+' : ''}'
+                      : '전일 대비 ${h.changeRate! > 0 ? '+' : ''}'
                             '${h.changeRate!.toStringAsFixed(2)}%',
                   style: TextStyle(
                     fontFamily: AppFonts.sans,
                     color: AppColors.muted,
                     fontSize: 11,
                   ),
+                ),
+              ],
+              if (h.price == null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  h.currency != 'KRW'
+                      ? '해외 시세 미지원'
+                      : (h.stockCode?.isNotEmpty ?? false)
+                          ? '시세 미수신'
+                          : '종목 코드 확인 필요',
+                  style: TextStyle(color: AppColors.muted, fontSize: 11),
                 ),
               ],
             ],
