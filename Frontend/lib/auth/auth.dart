@@ -13,12 +13,37 @@ import 'package:flutter/foundation.dart';
 /// 지금 로그인했는지. 화면은 이 값만 본다.
 final loggedIn = ValueNotifier<bool>(false);
 
+/// 로그인 계정의 프로필. 이름을 아직 입력하지 않았으면 이메일 앞부분을 표시한다.
+class AccountProfile {
+  const AccountProfile({this.name = '', this.email = ''});
+
+  final String name;
+  final String email;
+
+  String get label {
+    if (name.trim().isNotEmpty) return name.trim();
+    final localPart = email.split('@').first.trim();
+    return localPart.isEmpty ? '회원' : localPart;
+  }
+}
+
+final accountProfile = ValueNotifier<AccountProfile>(const AccountProfile());
+
+void _updateAccount(User? user) {
+  accountProfile.value = AccountProfile(
+    name: user?.displayName ?? '',
+    email: user?.email ?? '',
+  );
+  loggedIn.value = user != null;
+}
+
 bool _firebaseReady = false;
 
 /// main()에서 Firebase.initializeApp이 성공한 뒤 한 번 부른다.
 void startAuth() {
   _firebaseReady = true;
-  FirebaseAuth.instance.authStateChanges().listen((user) => loggedIn.value = user != null);
+  _updateAccount(FirebaseAuth.instance.currentUser);
+  FirebaseAuth.instance.userChanges().listen(_updateAccount);
 }
 
 /// 화면에 그대로 보여 줄 한국어 오류.
@@ -43,7 +68,19 @@ Future<void> signUpWithEmail(String email, String password) => _run(
 
 Future<void> signOut() async {
   if (_firebaseReady) await FirebaseAuth.instance.signOut();
-  loggedIn.value = false;
+  _updateAccount(null);
+}
+
+Future<void> saveAccountName(String name) async {
+  final trimmed = name.trim();
+  if (trimmed.isEmpty) throw const AuthFailure('이름을 입력해 주세요');
+  await _run(() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw const AuthFailure('다시 로그인해 주세요');
+    await user.updateDisplayName(trimmed);
+    _updateAccount(FirebaseAuth.instance.currentUser);
+    return null;
+  });
 }
 
 /// 회원 전용 서버 API에 붙일 헤더. 로그인 안 했으면 빈 Map.

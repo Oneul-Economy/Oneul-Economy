@@ -21,11 +21,13 @@ class _MyTabScreenState extends State<MyTabScreen> {
   void initState() {
     super.initState();
     loggedIn.addListener(_onAuthChanged);
+    accountProfile.addListener(_onAuthChanged);
   }
 
   @override
   void dispose() {
     loggedIn.removeListener(_onAuthChanged);
+    accountProfile.removeListener(_onAuthChanged);
     super.dispose();
   }
 
@@ -54,7 +56,7 @@ class _MyTabScreenState extends State<MyTabScreen> {
                     radius: 24,
                     backgroundColor: AppColors.ink.withValues(alpha: 0.08),
                     child: Text(
-                      '지',
+                      accountProfile.value.label.characters.first,
                       style: TextStyle(
                         fontFamily: AppFonts.serif,
                         color: AppColors.ink,
@@ -69,7 +71,7 @@ class _MyTabScreenState extends State<MyTabScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '김지민',
+                          accountProfile.value.label,
                           style: TextStyle(
                             fontFamily: AppFonts.serif,
                             color: AppColors.ink,
@@ -400,7 +402,24 @@ class ProfileEditScreen extends StatefulWidget {
 }
 
 class _ProfileEditScreenState extends State<ProfileEditScreen> {
-  final _nameController = TextEditingController(text: '김지민');
+  final _nameController = TextEditingController(text: accountProfile.value.name);
+  bool _saving = false;
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await saveAccountName(_nameController.text);
+      if (!mounted) return;
+      Navigator.pop(context);
+    } on AuthFailure catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
   final _ageController = TextEditingController(text: '28');
   String _selectedIncome = '3천~5천만원';
   final List<String> _stocks = ['삼성전자', 'SK하이닉스', '현대차', 'NAVER'];
@@ -441,7 +460,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: _saving ? null : _save,
             child: Text(
               '저장',
               style: TextStyle(
@@ -465,7 +484,10 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     radius: 34,
                     backgroundColor: AppColors.ink.withValues(alpha: 0.08),
                     child: Text(
-                      '지',
+                      (_nameController.text.trim().isEmpty
+                              ? accountProfile.value.label
+                              : _nameController.text.trim())
+                          .characters.first,
                       style: TextStyle(
                         fontFamily: AppFonts.serif,
                         color: AppColors.ink,
@@ -497,7 +519,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             const SizedBox(height: 10),
             Center(
               child: Text(
-                'jimin@gmail.com · Google 로그인',
+                accountProfile.value.email,
                 style: TextStyle(
                   fontFamily: AppFonts.sans,
                   color: AppColors.muted,
@@ -521,6 +543,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             const SizedBox(height: 6),
             TextField(
               controller: _nameController,
+              onChanged: (_) => setState(() {}),
               decoration: _profileInput(),
             ),
             const SizedBox(height: 14),

@@ -599,6 +599,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
     try {
       await widget.signUp(_emailController.text.trim(), _pw); // 가입하면 Firebase가 바로 로그인 상태로 만듦
       if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('가입에 성공했습니다.')),
+        );
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const OnboardingBasicInfoScreen()),
@@ -848,7 +853,27 @@ class OnboardingBasicInfoScreen extends StatefulWidget {
 }
 
 class _OnboardingBasicInfoScreenState extends State<OnboardingBasicInfoScreen> {
-  final _nameController = TextEditingController(text: '김지민');
+  final _nameController = TextEditingController(text: accountProfile.value.name);
+  bool _saving = false;
+
+  Future<void> _goNext() async {
+    setState(() => _saving = true);
+    try {
+      await saveAccountName(_nameController.text);
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const OnboardingInterestsScreen()),
+      );
+    } on AuthFailure catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
   final _ageController = TextEditingController(text: '28');
   String _selectedIncome = '3천~5천만원';
 
@@ -980,14 +1005,7 @@ class _OnboardingBasicInfoScreenState extends State<OnboardingBasicInfoScreen> {
               ),
               const Spacer(),
               ElevatedButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const OnboardingInterestsScreen(),
-                    ),
-                  );
-                },
+                onPressed: _saving ? null : _goNext,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.ink,
                   foregroundColor: Colors.white,

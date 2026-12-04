@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../api/portfolio_api.dart';
+import '../auth/auth.dart';
 import '../models/holding.dart';
 import '../stores/portfolio_store.dart';
 import '../theme/app_colors.dart';
@@ -1037,7 +1038,7 @@ class OnboardingCompleteScreen extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               Text(
-                '준비가 끝났어요,\n지민님',
+                '준비가 끝났어요,\n${accountProfile.value.label}님',
                 style: TextStyle(
                   fontFamily: AppFonts.serif,
                   color: AppColors.ink,
