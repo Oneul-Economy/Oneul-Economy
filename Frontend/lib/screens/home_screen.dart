@@ -441,14 +441,17 @@ class _TodayJournal extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              'JOURNAL · ${journalEntryCount + 1}번째 기록',
-              style: TextStyle(
-                fontFamily: AppFonts.sans,
-                color: const Color(0xFF8A7F6E),
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.1,
+            ListenableBuilder(
+              listenable: journalChanges,
+              builder: (context, _) => Text(
+                'JOURNAL · ${journalEntryCount + 1}번째 기록',
+                style: TextStyle(
+                  fontFamily: AppFonts.sans,
+                  color: const Color(0xFF8A7F6E),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.1,
+                ),
               ),
             ),
             const Spacer(),

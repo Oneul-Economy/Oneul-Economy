@@ -71,8 +71,9 @@ class _Entry {
   final String content;
 }
 
-// 서버에 일지 저장이 생기기 전까지 쓰는 예시 기록 (2026년 11월).
-final _sampleEntries = <_Entry>[
+/// 쓴 일지 (최신순). 처음엔 예시 기록(2026년 11월)으로 시작하고, '기록하기'로 맨 앞에 추가된다.
+/// saved_store.dart처럼 지금은 앱이 켜져 있는 동안만 메모리에 들고 있다.
+final _journal = ValueNotifier(<_Entry>[
   _Entry(
     DateTime(2026, 11, 23),
     Prediction.up,
@@ -151,7 +152,7 @@ final _sampleEntries = <_Entry>[
     '삼성전자',
     '첫 기록. 오늘부터 매일 내 종목을 보며 생각을 남겨 본다.',
   ),
-];
+]);
 
 const _monthNames = [
   'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', //
@@ -220,6 +221,20 @@ class _JournalTabScreenState extends State<JournalTabScreen> {
   /// 일지 탭에 미리 보여 줄 지난 기록 수. 나머지는 '전체 보기'에서.
   static const _previewCount = 3;
 
+  void _onJournalChanged() => setState(() {});
+
+  @override
+  void initState() {
+    super.initState();
+    _journal.addListener(_onJournalChanged);
+  }
+
+  @override
+  void dispose() {
+    _journal.removeListener(_onJournalChanged);
+    super.dispose();
+  }
+
   DateTime get _month => DateTime(_selected.year, _selected.month);
 
   void _moveMonth(int delta) {
@@ -240,7 +255,7 @@ class _JournalTabScreenState extends State<JournalTabScreen> {
 
   /// 기록이 있는 날을 누르면 그날 일지로, 없는 날은 위쪽 날짜만 바꾼다.
   void _onDayTap(DateTime day) {
-    for (final e in _sampleEntries) {
+    for (final e in _journal.value) {
       if (_sameDay(e.date, day)) {
         _openJournalEntry(context, e);
         return;
@@ -251,7 +266,7 @@ class _JournalTabScreenState extends State<JournalTabScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final recent = _sampleEntries.take(_previewCount).toList();
+    final recent = _journal.value.take(_previewCount).toList();
 
     return Scaffold(
       backgroundColor: AppColors.paper,
@@ -341,7 +356,7 @@ class _JournalTabScreenState extends State<JournalTabScreen> {
                     month: _month,
                     today: _today,
                     selected: _selected,
-                    entries: _sampleEntries,
+                    entries: _journal.value,
                     onSelect: _onDayTap,
                   ),
                   const SizedBox(height: 30),
@@ -362,7 +377,7 @@ class _JournalTabScreenState extends State<JournalTabScreen> {
                       ),
                       const Spacer(),
                       Text(
-                        '${_sampleEntries.length} ENTRIES',
+                        '${_journal.value.length} ENTRIES',
                         style: _mono(
                           size: 11,
                           color: AppColors.muted,
@@ -375,7 +390,7 @@ class _JournalTabScreenState extends State<JournalTabScreen> {
                   // 카드 위에 도장이 12px 튀어나와서 간격은 그만큼 작게
                   const SizedBox(height: 2),
                   _EntryList(entries: recent, previewLines: 3),
-                  if (_sampleEntries.length > _previewCount) ...[
+                  if (_journal.value.length > _previewCount) ...[
                     const SizedBox(height: 8),
                     Center(
                       child: _TextLink(
@@ -446,7 +461,7 @@ class _CalendarCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final byDay = {
-      for (final e in entries)
+      for (final e in entries.reversed) // 하루에 여러 개면 최신 기록이 남게
         if (e.date.year == month.year && e.date.month == month.month)
           e.date.day: e,
     };
@@ -864,10 +879,10 @@ class _JournalArchiveScreenState extends State<JournalArchiveScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final stocks = {for (final e in _sampleEntries) e.stock}.toList();
+    final stocks = {for (final e in _journal.value) e.stock}.toList();
     final filtered = _filter == '전체'
-        ? _sampleEntries
-        : _sampleEntries.where((e) => e.stock == _filter).toList();
+        ? _journal.value
+        : _journal.value.where((e) => e.stock == _filter).toList();
 
     return Scaffold(
       backgroundColor: AppColors.paper,
@@ -1352,7 +1367,10 @@ class _RuledPaperPainter extends CustomPainter {
 }
 
 /// 지금까지 쓴 일지 수 (홈의 'JOURNAL · N번째 기록').
-int get journalEntryCount => _sampleEntries.length;
+int get journalEntryCount => _journal.value.length;
+
+/// 일지가 추가되면 알림. 홈처럼 일지 탭 밖에서 개수를 보여 줄 때.
+Listenable get journalChanges => _journal;
 
 /// 홈 화면 '오늘의 일지' 노트 카드 (Figma 홈, node 138-294).
 /// 어디를 눌러도 일지 쓰기 화면으로 간다.
@@ -1569,13 +1587,19 @@ class _JournalWriteScreenState extends State<JournalWriteScreen> {
 
   void _submit() {
     final due = _dueDate;
+    final content = _controller.text.trim();
+    final stock = _stock;
+    _journal.value = [
+      _Entry(_now, _prediction, stock ?? '종목 없음', content),
+      ..._journal.value,
+    ];
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
         builder: (_) => JournalCompleteScreen(
           date: _now,
-          content: _controller.text.trim(),
-          stock: _stock,
+          content: content,
+          stock: stock,
           prediction: _prediction,
           period: _period,
           dueDate: due,
@@ -1627,7 +1651,7 @@ class _JournalWriteScreenState extends State<JournalWriteScreen> {
                       ),
                       const Spacer(),
                       Text(
-                        '${_sampleEntries.length + 1}번째 기록',
+                        '${_journal.value.length + 1}번째 기록',
                         style: _sans(size: 12, color: AppColors.muted),
                       ),
                     ],
@@ -2102,7 +2126,7 @@ class JournalCompleteScreen extends StatelessWidget {
     final week = [for (var i = 0; i < 7; i++) sunday.add(Duration(days: i))];
     Prediction? predictionOn(DateTime d) {
       if (_sameDay(d, today)) return prediction;
-      for (final e in _sampleEntries) {
+      for (final e in _journal.value) {
         if (_sameDay(e.date, d)) return e.prediction;
       }
       return null;
@@ -2136,7 +2160,7 @@ class JournalCompleteScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
           children: [
             Text(
-              'JOURNAL · ${_sampleEntries.length + 1}번째 기록',
+              'JOURNAL · ${_journal.value.length}번째 기록', // 방금 저장한 것 포함
               textAlign: TextAlign.center,
               style: _mono(
                 size: 11,
