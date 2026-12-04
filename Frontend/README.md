@@ -1,5 +1,35 @@
 # 오늘의 경제 — Flutter 앱
 
+## Android APK 배포
+
+- 다운로드 페이지: https://oneul-economy.web.app (https://oneul-economy.firebaseapp.com 도 같은 사이트)
+- Firebase 프로젝트: `oneul-economy`
+- API 서버: https://136-66-83-153.sslip.io
+
+웹에서 앱을 실행하는 방식이 아니라, 다운로드 페이지에서 APK를 받아 Android 폰에 설치하는 방식입니다.
+`Frontend/`에서 다음 명령으로 업데이트합니다 (JDK·Android SDK·Flutter 및 Firebase 배포 권한 필요).
+JDK는 `bin/jlink.exe`가 포함된 전체 JDK를 사용하세요. IDE 실행용 JBR만으로는 Android 빌드가 실패할 수 있습니다.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tool/build-android-release.ps1 -JavaHome "JDK 설치 경로"
+node tool/publish-android-release.cjs
+firebase deploy --only hosting --project oneul-economy
+```
+
+빌드 스크립트는 APK와 파일 해시·버전 정보를 `hosting/downloads/`에 준비합니다.
+Firebase Spark 요금제에서는 APK 업로드가 차단됩니다. APK는 기존 공개 GitHub 저장소의 Releases에 올리고,
+`firebase.json`은 다운로드 페이지·메타데이터와 GitHub 파일로 이동하는 링크만 배포합니다.
+APK 게시에는 기존 GitHub Git 로그인(또는 `GITHUB_TOKEN`)과 저장소 쓰기 권한이 필요합니다.
+게시 스크립트는 서명 키나 서버 `.env`를 업로드하지 않으며, 인증 정보도 출력하지 않습니다.
+
+- 첫 배포에서만 빌드 명령에 `-InitializeSigningKey`를 붙이면 `android/release-keystore.jks`와 `android/key.properties`를 생성합니다. Git에서 제외되어 있습니다.
+  두 파일은 별도로 안전하게 백업하고 다음 업데이트에도 같은 키를 사용하세요. 사이트에 올리지 않습니다.
+- 다른 PC에서는 기존 서명 파일을 복원해야 합니다. 업데이트용 빌드에서 새 키를 만들지 마세요.
+- 업데이트할 때 `pubspec.yaml`의 버전·빌드 번호를 올리고 다시 빌드·배포하세요.
+- `build/app/outputs/flutter-apk/app-release.apk`가 원본, `hosting/downloads/oneul-economy.apk`가 배포용 복사본입니다.
+- Android 앱의 API 요청에는 브라우저 CORS가 적용되지 않습니다. 다운로드 페이지용 CORS 추가는 필요 없습니다.
+- 이 APK는 Android 7.0 이상용이며 iPhone에는 설치할 수 없습니다.
+
 ## 실행 방법
 
 ```bash

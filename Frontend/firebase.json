@@ -1,1 +1,52 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"oneul-economy","appId":"1:810703540147:android:eb6d849b90436bb64385c6","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"oneul-economy","configurations":{"android":"1:810703540147:android:eb6d849b90436bb64385c6","ios":"1:810703540147:ios:2c52a3199daf84d64385c6","macos":"1:810703540147:ios:2c52a3199daf84d64385c6","web":"1:810703540147:web:2520e93a98691ea54385c6","windows":"1:810703540147:web:bdcf942db6f4e5fa4385c6"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "oneul-economy",
+          "appId": "1:810703540147:android:eb6d849b90436bb64385c6",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "oneul-economy",
+          "configurations": {
+            "android": "1:810703540147:android:eb6d849b90436bb64385c6",
+            "ios": "1:810703540147:ios:2c52a3199daf84d64385c6",
+            "macos": "1:810703540147:ios:2c52a3199daf84d64385c6",
+            "web": "1:810703540147:web:2520e93a98691ea54385c6",
+            "windows": "1:810703540147:web:bdcf942db6f4e5fa4385c6"
+          }
+        }
+      }
+    }
+  },
+  "hosting": {
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "**/*.apk"
+    ],
+    "public": "hosting",
+    "headers": [
+      {
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ],
+        "source": "**"
+      }
+    ],
+    "redirects": [
+      {
+        "destination": "https://github.com/Oneul-Economy/Oneul-Economy/releases/download/v1.0.0-android.1/oneul-economy.apk",
+        "source": "/downloads/oneul-economy.apk",
+        "type": 302
+      }
+    ]
+  }
+}

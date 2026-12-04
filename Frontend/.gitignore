@@ -32,6 +32,9 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+/.firebase/
+/hosting/downloads/*.apk
+/hosting/downloads/release.json
 
 # Symbolication related
 app.*.symbols

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f4ef">
+  <meta name="description" content="오늘의 경제 안드로이드 앱을 내려받으세요.">
+  <title>오늘의 경제 · 앱 다운로드</title>
+  <link rel="canonical" href="https://oneul-economy.web.app/">
+  <script>
+    if (location.hostname === 'oneul-economy.firebaseapp.com') {
+      location.replace('https://oneul-economy.web.app' + location.pathname + location.search + location.hash);
+    }
+  </script>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f6f4ef;color:#16181d;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;line-height:1.7}main{max-width:640px;margin:auto;padding:64px 24px 40px}.brand{font-size:13px;font-weight:700;letter-spacing:.08em}.edition{color:#746f67;font-size:12px;margin-top:4px}.rule{height:1px;background:#d8d3ca;margin:24px 0 40px}.eyebrow{font-size:11px;letter-spacing:.18em;color:#746f67}h1{font-family:Georgia,"Noto Serif KR",serif;font-size:clamp(32px,7vw,44px);letter-spacing:-.04em;line-height:1.4;margin:14px 0 18px}p{font-size:15px;color:#666158}.download{display:block;padding:17px 24px;text-align:center;background:#16181d;color:white;text-decoration:none;border-radius:10px;font-size:16px;font-weight:700;margin-top:32px}.download:hover{background:#30333a}.download:focus-visible{outline:3px solid #977b41;outline-offset:4px}.meta{text-align:center;font-size:12px;color:#746f67;margin:10px 0 32px}.card{background:#fffdf8;border:1px solid #e4dfd5;border-radius:14px;padding:24px;margin-top:16px}h2{font-size:16px;margin:0 0 12px}ol{padding-left:22px;font-size:14px;color:#57534d}li{padding:4px 0}.note{font-size:12px;margin:14px 0 0}.hash{font-size:11px;overflow-wrap:anywhere;color:#746f67;margin-top:12px}footer{font-size:12px;color:#746f67;border-top:1px solid #d8d3ca;margin-top:40px;padding-top:20px}@media(max-width:480px){main{padding-top:36px}.card{padding:20px}}
+  </style>
+</head>
+<body>
+  <main>
+    <header><div class="brand">오늘의 경제</div><div class="edition">ONEUL ECONOMY</div></header>
+    <div class="rule"></div>
+    <div class="eyebrow">ANDROID APP</div>
+    <h1>경제를 배우는 습관,<br>내 손안에서.</h1>
+    <p>뉴스를 읽고, 용어를 익히고, 퀴즈로 돌아보세요.<br>오늘의 경제를 안드로이드 앱으로 만나보세요.</p>
+    <a class="download" href="/downloads/oneul-economy.apk" download="oneul-economy.apk">안드로이드 앱 다운로드 ↓</a>
+    <div class="meta" id="release">Android 전용 · APK 직접 설치</div>
+    <section class="card" aria-labelledby="install">
+      <h2 id="install">설치 방법</h2>
+      <ol>
+        <li>안드로이드 폰에서 위 버튼을 눌러 APK를 다운로드하세요.</li>
+        <li>다운로드한 파일을 열고, 설치 권한 안내가 나오면 해당 브라우저의 <strong>‘이 출처 허용’</strong>을 켜주세요.</li>
+        <li><strong>‘설치’</strong>를 누른 뒤, 폰의 앱 목록에서 <strong>‘오늘의 경제’</strong>를 실행하세요.</li>
+      </ol>
+      <p class="note">설정 이름은 기기마다 다를 수 있어요. iPhone에서는 이 APK를 설치할 수 없어요.</p>
+    </section>
+    <section class="card" aria-labelledby="update">
+      <h2 id="update">앱 업데이트</h2>
+      <p class="note">새 버전이 나오면 이 페이지에서 다시 다운로드해 설치하세요. 기존 앱을 삭제하지 않고 업데이트할 수 있어요.</p>
+      <details class="hash"><summary>파일 확인 정보</summary><div id="hash">APK 직접 다운로드 · 오늘의 경제 공식 배포 페이지</div></details>
+    </section>
+    <footer>오늘의 경제 · 하루 한 걸음, 경제와 가까워지는 시간.</footer>
+  </main>
+  <script>
+    fetch('/downloads/release.json', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(r => {
+      if (!r) return;
+      document.getElementById('release').textContent = `버전 ${r.version} · ${(r.sizeBytes / 1024 / 1024).toFixed(1)} MB · Android ${r.minAndroidVersion} 이상`;
+      document.getElementById('hash').textContent = `SHA-256: ${r.sha256}`;
+    }).catch(() => {});
+  </script>
+</body>
+</html>
